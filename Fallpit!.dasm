@@ -1,0 +1,4081 @@
+;Copyright 2022-2026 Cisano Carmelo
+;
+;This file is part of Fallpit! (Ver. 1.1)
+;
+;    Fallpit! is free software: you can redistribute it and/or modify
+;    it under the terms of the GNU General Public License as published by
+;    the Free Software Foundation, either version 3 of the License, or
+;    (at your option) any later version.
+;
+;    Fallpit! is distributed in the hope that it will be useful,
+;    but WITHOUT ANY WARRANTY; without even the implied warranty of
+;    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;    GNU General Public License for more details.
+;
+;    You should have received a copy of the GNU General Public License
+;    along with Fallpit!.  If not, see <http://www.gnu.org/licenses/>.
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+	processor 6502
+	include "vcs.h"
+	include "macro.h"
+    include "my_macro.h"
+	include "score_macro.h"
+	include "unpacking_macro.h"
+    include "joystick_macro.h"
+	include "exchange_bank.h"
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+NTSC = 0 ; PAL = 0
+
+	IF NTSC
+;NTSC COLORS
+COLOR_WALL = $f4
+COLOR_GOLD = $1C
+COLOR_WATER = $94
+COLOR_STALACTITES = $f6
+COLOR_GROUND = $f8
+COLOR_PRE_GROUND = $fc
+COLOR_SCORE = $0e
+COLOR_STATUE = $f6
+COLOR_PRESENTATION_SCREEN = $b2
+COLOR_WRITTEN_PAKAL = $98
+COLOR_PAKAL = $0a
+COLOR_FACE_LEFT = $2a
+COLOR_FACE_RIGHT = $26
+BLACK = $00
+
+RED_HAT = $30
+PINK_SKIN = $3E
+GREEN_FOULARD = $B0
+GREEN_JACKET = $B2
+BROWN_BELT = $F6
+BROWN_PANTS = $F2
+
+GRAY_LADDER = $0A
+GOLD_1 = $1C
+GOLD_2 = $1E
+RED_FLAME_1 = $40
+RED_FLAME_2 = $42
+GRAY_MOUSE_1 = $0A
+GRAY_MOUSE_2 = $0C
+PINK_COBRA = $2A
+BLUE_SPIDER = $94
+GREEN_VIPER = $C6
+BLUE_BAT = $A2
+
+	ELSE
+;PAL COLORS
+COLOR_WALL = $24
+COLOR_GOLD = $2C
+COLOR_WATER = $B4
+COLOR_STALACTITES = $26
+COLOR_GROUND = $28
+COLOR_PRE_GROUND = $2c
+COLOR_SCORE = $0e
+COLOR_STATUE = $26
+COLOR_PRESENTATION_SCREEN = $72
+COLOR_WRITTEN_PAKAL = $98
+COLOR_PAKAL = $0a
+COLOR_FACE_LEFT = $2a
+COLOR_FACE_RIGHT = $26
+BLACK = $00
+
+RED_HAT = $40
+PINK_SKIN = $4E
+GREEN_FOULARD = $70
+GREEN_JACKET = $72
+BROWN_BELT = $26
+BROWN_PANTS = $22
+
+GRAY_LADDER = $0A
+GOLD_1 = $2A
+GOLD_2 = $2C
+RED_FLAME_1 = $40
+RED_FLAME_2 = $60
+GRAY_MOUSE_1 = $0A
+GRAY_MOUSE_2 = $0C
+PINK_COBRA = $CA
+BLUE_SPIDER = $B4
+GREEN_VIPER = $56
+BLUE_BAT = $B2
+	ENDIF
+
+;GLOBAL VARS
+VOLUME = #6
+UPDATE_GRP0_EVERY_N_FRAME = #5
+COORD_Y_FIRST_LEVEL = #45
+COORD_Y_SECOND_LEVEL = #115
+X_POSITION_SCORE = #76
+LEFT_LIMIT = #10
+RIGHT_LIMIT = #148
+X_PORTAL_UP = #30
+X_PORTAL_DOWN = #118
+START_POINT_VERTICAL_SPRING = #22
+ARRIVAL_POINT_SPRING_VERTICAL1 = #39 ;era 37 per geko, altrimenti sbordava
+START_POINT_SPRING_VERTICAL2 = #92
+ARRIVAL_POINT_SPRING_VERTICAL2 = #107
+COORD_Y_FIRST_BLACK_LINE = #70
+COORD_Y_SECOND_BLACK_LINE = #140
+COORD_ENTRY_PORTAL = #122
+COORD_EXIT_PORTAL = #46
+PAUSE_AMONG_LEVELS = #78
+GOLD_TO_PASS_LEVEL = #2
+NUM_GAME_LEVELS = #9
+FIRST_NUM_ENERGY = #1
+SECOND_NUM_ENERGY = #4
+THIRD_NUM_ENERGY = #0
+COORD_WALL_RIGHT = #156
+COORD_WALL_LEFT = #4
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+	SEG.U VARS
+	ORG $80
+;;;;;;;;;;;;;;; RAM ;;;;;;;;;;;;;;;;
+XposGRP1 ds 1
+XposGRP2 ds 1
+XposGRP3 ds 1
+XposGRP4 ds 1
+
+YposGRP1 ds 1
+YposGRP2 ds 1
+YposGRP3 ds 1
+YposGRP4 ds 1
+;struttura grpX
+GRPX_1 ds 1
+GRPX_2 ds 1
+GRPX_3 ds 1
+GRPX_4 ds 1
+
+MovementSpeedMask1 ds 1 ;maybe someone is not necessary
+MovementSpeedMask2 ds 1
+MovementSpeedMask3 ds 1
+MovementSpeedMask4 ds 1
+
+XposGRP0 ds 1
+YposGRP0 ds 1
+;GRP0_ram ds 1
+;COLUP0_ram ds 1
+CursorFrame_GRP0 ds 1
+CursorScanLineY_GRP0 ds 1
+PntrGRP0_low ds 1
+PntrGRP0_hi ds 1
+CursorForGold ds 1
+;Ypos_GRP1 ds 1
+;CursorY_GRP1 ds 1
+;portal
+CursorFramePortal ds 1
+PointerPortal_low ds 1
+PointerPortal_hi ds 1
+;animation
+;QualFtgrPntGRPX ds 1
+FrqFrameGRPX ds 1
+;energy
+FirstDigit ds 1
+SecondDigit ds 1
+ThirdDigit ds 1
+PntrNUM_low ds 1
+PntrNUM_hi ds 1
+PntrNUM2_LOW_RAM ds 1
+PntrNUM2_HI_RAM ds 1
+PntrNUM3_LOW_RAM ds 1
+PntrNUM3_HI_RAM ds 1
+;waves
+TimerWaves ds 1
+WavePF0_L1 ds 1
+WavePF1_L1 ds 1
+WavePF2_L1 ds 1
+WavePF0_L2 ds 1
+WavePF1_L2 ds 1
+WavePF2_L2 ds 1
+;playfield parameterised
+PF2_ram ds 1
+;Xpos_M1 ds 1
+;variabili
+NrLevel ds 1
+NrScreen ds 1
+PresenzaMuro ds 1
+JoystickPreviousDirection ds 1
+CursorTableCoordJump ds 1
+Temp ds 1
+BooleanJump ds 1
+;struttura suoni
+TempoMusic0 ds 1
+TempoMusic1 ds 1
+CursorSound0 ds 1
+CursorSound1 ds 1
+
+;CursorFrame_STATUA ds 1
+LoopCount ds 1 ;in bank 1
+Temp3 ds 1 ;in bank 1
+
+QualFtgrPnt ds 1
+IndFrqFtgrm ds 1
+
+REFP0_ram ds 1
+
+;INPT4_ram ds 1
+;CursorShowWhoWhen ds 1
+
+PntrGRP1_low ds 1
+PntrGRP1_hi ds 1
+CursorFrame_GRPX ds 1
+BooleanGameOver ds 1
+TempX ds 1
+IndiceY ds 1
+Offset ds 1
+
+CursorSpringOne ds 1
+CursorSpringTwo ds 1
+CursoreMollaTre ds 1
+CursorSpringFour ds 1
+CursorSpringFive ds 1
+CursorSpringSix ds 1
+
+PartenzaUno ds 1
+PartenzaDue ds 1
+PartenzaTre ds 1
+PartenzaQuattro ds 1
+ArrivoUno ds 1
+ArrivoDue ds 1
+ArrivoTre ds 1
+ArrivoQuattro ds 1
+
+Temp2 ds 1
+TempScanline ds 1
+
+BooleanLadder ds 1
+BooleanFaseScala ds 1
+BooleanGoldTaken ds 1
+BooleanSoundFall ds 1
+
+ScreenChanged ds 1
+LevelChanged ds 1
+
+BooleanFallpitFalls ds 1
+
+PresenzaLingottoL1 ds 1
+PresenzaLingottoL2 ds 1
+TotGoldTaken ds 1
+
+BooleanTemp ds 1
+BooleanSuonoSalto ds 1
+TimerPauseLevel ds 1
+BooleanHarrySuSecondoLivello ds 1
+BooleanPassaggioTraLivelli ds 1
+BooleanSuonoPassaggioLivello ds 1
+TimerTitleScreen ds 1
+StepIncreaseLevel ds 1
+CursorNumScreen ds 1
+
+BooleanFirstStart ds 1
+BooleanFirePressed ds 1
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; BANK 0
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    SEG
+    org  $1000
+	rorg $1000
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+BankSwitch0
+	BANK0_SWITCH_TRAMPOLINE
+	
+Frame10 ;;{w:8,h:26,count:10,brev:1};;
+    .byte %00011000 ; |   XX   |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00010000 ; |   X    |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011100 ; |   XXX  |
+	.byte $00 ;       |        |
+        
+Frame0 ;;{w:8,h:26,count:10,brev:1};;
+    .byte %00011000 ; |   XX   |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00010010 ; |   X  X |
+	.byte %00011010 ; |   XX X |
+	.byte %00111010 ; |  XXX X |
+	.byte %01111010 ; | XXXX X |
+	.byte %01011110 ; | X XXXX |
+	.byte %01011000 ; | X XX   |
+	.byte %01011000 ; | X XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011100 ; |   XXX  |
+	.byte %00011110 ; |   XXXX |
+	.byte %00010010 ; |   X  X |
+	.byte %00010010 ; |   X  X |
+	.byte %00110100 ; |  XX X  |
+	.byte %00100100 ; |  X  X  |
+	.byte %00100110 ; |  X  XX |
+	.byte %01000000 ; | X      |
+	.byte %01000000 ; | X      |
+	.byte %00100000 ; |  X     |
+	.byte $00 ;       |        |
+
+Frame1 ;;{w:8,h:26,count:10,brev:1};;
+    .byte %00011000 ; |   XX   |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00010000 ; |   X    |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00111010 ; |  XXX X |
+	.byte %00111110 ; |  XXXXX |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00111000 ; |  XXX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011100 ; |   XXX  |
+	.byte %00010100 ; |   X X  |
+	.byte %11110110 ; |XXXX XX |
+	.byte %10000010 ; |X     X |
+	.byte %10000010 ; |X     X |
+	.byte %00000010 ; |      X |
+	.byte %00000010 ; |      X |
+	.byte %00000010 ; |      X |
+	.byte %00000011 ; |      XX|
+	.byte $00 ;       |        |
+
+Frame2 ;;{w:8,h:26,count:10,brev:1};;
+    .byte %00011000 ; |   XX   |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00010000 ; |   X    |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011100 ; |   XXX  |
+	.byte %00011100 ; |   XXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %01111000 ; | XXXX   |
+	.byte %01010000 ; | X X    |
+	.byte %01010000 ; | X X    |
+	.byte %00010000 ; |   X    |
+	.byte %00010000 ; |   X    |
+	.byte %00011000 ; |   XX   |
+	.byte $00 ;       |        |
+        
+Frame3 ;;{w:8,h:26,count:10,brev:1};;	
+    .byte %00011000 ; |   XX   |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00010000 ; |   X    |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00111000 ; |  XXX   |
+	.byte %00111000 ; |  XXX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011100 ; |   XXX  |
+	.byte %00011100 ; |   XXX  |
+	.byte %00010100 ; |   X X  |
+	.byte %00010100 ; |   X X  |
+	.byte %00101000 ; |  X X   |
+	.byte %00101000 ; |  X X   |
+	.byte %00100000 ; |  X     |
+	.byte %00100000 ; |  X     |
+	.byte %00110000 ; |  XX    |
+	.byte $00 ;       |        |
+
+FrameJump
+	.byte %00011000 ; |   XX   |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00010000 ; |   X    |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00111000 ; |  XXX   |
+	.byte %01011010 ; | X XX X |
+	.byte %01011110 ; | X XXXX |
+	.byte %01011100 ; | X XXX  |
+	.byte %01011000 ; | X XX   |
+	.byte %00011000 ; |   XX   |
+    .byte %00011000 ; |   XX   |
+	.byte %00011110 ; |   XXXX |
+	.byte %00011110 ; |   XXXX |
+	.byte %00010010 ; |   X  X |
+	.byte %11110010 ; |XXXX  X |
+	.byte %10000010 ; |X     X |
+	.byte %10000011 ; |X     XX|
+	.byte $00 ;       |        |
+	.byte $00 ;       |        |
+	.byte $00 ;       |        |
+	.byte $00 ;       |        |
+	.byte $00 ;       |        |
+
+FrameClimbLadder
+	.byte %00011000 ; |   XX   |
+	.byte %00111100 ; |  XXXX  |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011010 ; |   XX X |
+	.byte %00011010 ; |   XX X |
+	.byte %00011010 ; |   XX X |
+	.byte %00111110 ; |  XXXXX |
+	.byte %00111110 ; |  XXXXX |
+	.byte %00111000 ; |  XXX   |
+	.byte %00111000 ; |  XXX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011000 ; |   XX   |
+	.byte %00011100 ; |   XXX  |
+	.byte %00011110 ; |   XXXX |
+	.byte %00010010 ; |   X  X |
+	.byte %00010100 ; |   X X  |
+	.byte %00010100 ; |   X X  |
+	.byte %00010110 ; |   X XX |
+	.byte %00010000 ; |   X    |
+	.byte %00010000 ; |   X    |
+	.byte %00010000 ; |   X    |
+	.byte %00110000 ; |  XX    |
+	.byte %00000000 ; |        |
+	
+ColorFrame0
+	.byte #RED_HAT
+	.byte #RED_HAT
+	.byte #PINK_SKIN
+	.byte #PINK_SKIN
+	.byte #PINK_SKIN
+	.byte #PINK_SKIN
+	.byte #GREEN_FOULARD
+	.byte #GREEN_JACKET
+	.byte #GREEN_JACKET
+	.byte #GREEN_JACKET
+	.byte #GREEN_JACKET
+	.byte #GREEN_JACKET
+	.byte #GREEN_JACKET
+	.byte #GREEN_JACKET
+	.byte #BROWN_BELT
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #BROWN_PANTS
+	.byte #$00;
+
+Spider0
+	.byte $24 ; |  X  X  |
+	.byte $98 ; |X  XX   |
+	.byte $43 ; | X    XX|
+	.byte $3C ; |  XXXX  |
+	.byte $E7 ; |XXX  XXX|
+	.byte $3C ; |  XXXX  |
+	.byte $E6 ; |XXX  XX |
+	.byte $19 ; |   XX  X|
+	.byte $00 ; |        |
+Spider1
+	.byte $18 ; |   XX   |
+	.byte $19 ; |   XX  X|
+	.byte $C2 ; |XX    X |
+	.byte $3C ; |  XXXX  |
+	.byte $E7 ; |XXX  XXX|
+	.byte $3C ; |  XXXX  |
+	.byte $67 ; | XX  XXX|
+	.byte $98 ; |X  XX   |
+	.byte $00 ; |        |
+Mouse0
+	.byte $20 ; |  X     |
+	.byte $40 ; | X      |
+	.byte $80 ; |X       |
+	.byte $B0 ; |X XX    |
+	.byte $FA ; |XXXXX X |
+	.byte $7D ; | XXXXX X|
+	.byte $7F ; | XXXXXXX|
+	.byte $54 ; | X X X  |
+Mouse1
+	.byte $60 ; | XX     |
+	.byte $80 ; |X       |
+	.byte $B0 ; |X XX    |
+	.byte $FA ; |XXXXX X |
+	.byte $7D ; | XXXXX X|
+	.byte $3F ; |  XXXXXX|
+	.byte $28 ; |  X X   |
+	.byte $00 ; |        |
+Bat0
+	.byte $24 ; |  X  X  |
+	.byte $3C ; |  XXXX  |
+	.byte $18 ; |   XX   |
+	.byte $3C ; |  XXXX  |
+	.byte $7E ; | XXXXXX |
+	.byte $E7 ; |XXX  XXX|
+	.byte $E7 ; |XXX  XXX|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $42 ; | X    X |
+	.byte $00 ; |        |
+Bat1
+	.byte $42 ; | X    X |
+	.byte $A5 ; |X X  X X|
+	.byte $BD ; |X XXXX X|
+	.byte $DB ; |XX XX XX|
+	.byte $FF ; |XXXXXXXX|
+	.byte $99 ; |X  XX  X|
+	.byte $42 ; | X    X |
+	.byte $00 ; |        |
+
+Viper0
+	.byte $06 ; |     XX |
+	.byte $06 ; |     XX |
+	.byte $04 ; |     X  |
+	.byte $04 ; |     X  |
+	.byte $02 ; |      X |
+	.byte $02 ; |      X |
+	.byte $2A ; |  X X X |
+	.byte $54 ; | X X X  |
+Viper1
+	.byte $03 ; |      XX|
+	.byte $03 ; |      XX|
+	.byte $02 ; |      X |
+	.byte $02 ; |      X |
+	.byte $01 ; |       X|
+	.byte $01 ; |       X|
+	.byte $81 ; |X      X|
+	.byte $7E ; | XXXXXX |
+Cobra0
+	.byte $40 ; | X      |
+	.byte $A0 ; |X X     |
+	.byte $A0 ; |X X     |
+	.byte $E0 ; |XXX     |
+	.byte $41 ; | X     X|
+	.byte $5E ; | X XXXX |
+	.byte $40 ; | X      |
+	.byte $3E ; |  XXXXX |
+Cobra1
+	.byte $40 ; | X      |
+	.byte $A0 ; |X X     |
+	.byte $E0 ; |XXX     |
+	.byte $E0 ; |XXX     |
+	.byte $42 ; | X    X |
+	.byte $5E ; | X XXXX |
+	.byte $40 ; | X      |
+	.byte $3E ; |  XXXXX |
+Gold0		
+    .byte $10 ; |   X    |
+	.byte $82 ; |X     X |
+	.byte $10 ; |   X    |
+	.byte $44 ; | X   X  |
+	.byte $FE ; |XXXXXXX |
+	.byte $FE ; |XXXXXXX |
+	.byte $FE ; |XXXXXXX |
+	.byte $FE ; |XXXXXXX |
+Gold1
+	.byte $82 ; |X     X |
+	.byte $10 ; |   X    |
+	.byte $44 ; | X   X  |
+	.byte $10 ; |   X    |
+	.byte $FE ; |XXXXXXX |
+	.byte $FE ; |XXXXXXX |
+	.byte $FE ; |XXXXXXX |
+	.byte $FE ; |XXXXXXX |
+Flame0
+	.byte $24 ; |  X  X  |
+	.byte $10 ; |   X    |
+	.byte $32 ; |  XX  X |
+	.byte $38 ; |  XXX   |
+	.byte $78 ; | XXXX   |
+	.byte $7C ; | XXXXX  |
+	.byte $7C ; | XXXXX  |
+	.byte $7C ; | XXXXX  |
+	.byte $38 ; |  XXX   |
+	.byte $10 ; |   X    |
+	.byte $00 ; |        |
+Flame1
+	.byte $40 ; | X      |
+	.byte $10 ; |   X    |
+	.byte $18 ; |   XX   |
+	.byte $38 ; |  XXX   |
+	.byte $3C ; |  XXXX  |
+	.byte $7C ; | XXXXX  |
+	.byte $7C ; | XXXXX  |
+	.byte $7C ; | XXXXX  |
+	.byte $38 ; |  XXX   |
+	.byte $10 ; |   X    |
+	.byte $00 ; |        |
+
+WhichPF2
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;The second 4 bits determine which PF2 to display
+	;level0
+	.byte $ff, $f3, $7f, $3f, $ff, $7f, $ff, $ff
+	;level1
+	.byte $ff, $ff, $cf, $7f, $ff, $3f, $ff, $ff
+	;level2
+	.byte $7f, $ff, $ff, $3f, $ff, $7f, $79, $ff
+	;level3
+	.byte $ff, $7f, $ff, $ff, $7f, $79, $ff, $7f	
+	;level4
+	.byte $ff, $3c, $ff, $7f, $1f, $7f, $ff, $ff
+	;level5
+	.byte $ff, $ff, $7f, $1f, $ff, $ff, $7f, $ff
+	;level6
+	.byte $ff, $7f, $1f, $ff, $7f, $f0, $ff, $ff
+	;level7
+	.byte $ff, $ff, $ff, $7f, $1f, $7f, $ff, $ff
+	;level8
+	.byte $ff, $f9, $7f, $f3, $e7, $cf, $7f, $ff
+	;level9
+	.byte $ff, $79, $7f, $7c, $fc, $79, $0f, $00
+PlayfieldDataPF2
+	;.byte $FF;|XXXXXXXX|
+	;.byte $3C;|  XXXX  |
+	;.byte $3F;|XXXXXX  |
+	;.byte $7C;|  XXXXX |
+	;.byte $F9;|X  XXXXX|
+	;.byte $F3;|XX  XXXX|
+	;.byte $79;|X  XXXX |
+	;.byte $CF;|XXXX  XX|
+	;.byte $E7;|XXXXX  X|
+	;.byte $FC;|  XXXXXX|
+	;.byte $F8;|   XXXXX|
+	;.byte $F0;|    XXXX|
+	;.byte $7F;|XXXXXXX |
+	;.byte $1F;|XXXXX   |
+Stalactites
+	.byte $70,$7F,$F1 ;|XXX  XXXXXXXX   XXXX|
+	.byte $30,$1E,$C0 ;|XX     XXXX       XX|
+	.byte $00,$00,$00 ;|                    |
+
+	.byte $F0,$F8,$FE ;|XXXXXXXXX    XXXXXXX|
+	.byte $E0,$E0,$F8 ;| XXXXXX        XXXXX|
+	.byte $00,$00,$00 ;|                    |
+
+	.byte $F0,$F9,$7F ;|XXXXXXXXX  XXXXXXXX |
+	.byte $C0,$E0,$1E ;|  XXXXX      XXXX   |
+	;.byte $00,$00,$00 ;|                    |	
+Wave0	
+		.byte $00,$00,$00 ;|                    |;empty space shared
+		.byte $00,$00,$00 ;|                    |
+Wave1
+		.byte $00,$00,$00 ;|                    |
+		.byte $F0,$FC,$F8 ;|XXXXXXXXXX     XXXXX|
+Wave2
+		.byte $C0,$F0,$E0 ;|  XXXXXX         XXX|
+		.byte $F0,$FC,$F8 ;|XXXXXXXXXX     XXXXX|
+Wave3
+		.byte $00,$1F,$01 ;|       XXXXXX       |
+		.byte $00,$7F,$07 ;|     XXXXXXXXXX     |
+Wave4
+		.byte $00,$00,$00 ;|                    |
+		.byte $00,$7F,$07 ;|     XXXXXXXXXX     |
+
+TablePtrNumLow
+		.byte <Number0, <Number1, <Number2, <Number3, <Number4, <Number5, <Number6, <Number7, <Number8, <Number9
+TablePtrNumHi
+		.byte >Number0, >Number1, >Number2, >Number3, >Number4, >Number5, >Number6, >Number7, >Number8, >Number9
+TableCoordJump
+		.byte $fc, $ff, $ff, $00, $ff, $00, $ff, $00, $00, $00, $01, $00, $01, $00, $01, $01, $04
+; 2 vettori di puntatori ai rispettivi 2 fotogrammi di animazione, così evito di fare controlli
+; vario il loro puntamento tramite la variabile OFFSET (valore 8) in base al fotogramma da visualizzare
+TablePtrGrpxLow 
+		.byte <Wave0, <Gold0, <Flame0, <Mouse0, <Cobra0, <Spider0, <Viper0, <Bat0
+TablePtrGrpxLow_
+		.byte <Wave1, <Gold1, <Flame1, <Mouse1, <Cobra1, <Spider1, <Viper1, <Bat1
+TablePtrGrpxHi
+		.byte >Wave0, >Gold0, >Flame0, >Mouse0, >Cobra0, >Spider0, >Viper0, >Bat0
+TablePtrGrpxHi_
+		.byte >Wave1, >Gold1, >Flame1, >Mouse1, >Cobra1, >Spider1, >Viper1, >Bat1
+		;punto a Wave0 perchè ho bisogno di celle vuote per quando non c'è il GRPX da visualizzare
+		;esempio, quadri con livello vuoto o tesori presi e messi a zero nel byte corrispondente
+		;se aumento l'altezza dei GRPX (oltre 8pixel) mi va a leggere i dati di Wave1
+TableWhoAppears_Low
+		.byte <WhoAppearsOnTheScreenL0, <WhoAppearsOnTheScreenL1, <WhoAppearsOnTheScreenL2
+		.byte <WhoAppearsOnTheScreenL3, <WhoAppearsOnTheScreenL4, <WhoAppearsOnTheScreenL5
+		.byte <WhoAppearsOnTheScreenL6, <WhoAppearsOnTheScreenL7, <WhoAppearsOnTheScreenL8
+		.byte <WhoAppearsOnTheScreenL9
+TableWhoAppears_Hi
+		.byte >WhoAppearsOnTheScreenL0, >WhoAppearsOnTheScreenL1, >WhoAppearsOnTheScreenL2
+		.byte >WhoAppearsOnTheScreenL3, >WhoAppearsOnTheScreenL4, >WhoAppearsOnTheScreenL5
+		.byte >WhoAppearsOnTheScreenL6, >WhoAppearsOnTheScreenL7, >WhoAppearsOnTheScreenL8
+		.byte >WhoAppearsOnTheScreenL9
+ColorGRPX
+;ho dovuto assegnare al valore ZERO il colore della ladder
+		;ladder gold flame mouse cobra spider viper bat
+	.byte GRAY_LADDER, GOLD_1, RED_FLAME_1, GRAY_MOUSE_1, PINK_COBRA, BLUE_SPIDER, GREEN_VIPER, BLUE_BAT
+ColorGRPX_
+		;ladder gold flame mouse cobra spider viper bat
+	.byte GRAY_LADDER, GOLD_2, RED_FLAME_2, GRAY_MOUSE_2, PINK_COBRA, BLUE_SPIDER, GREEN_VIPER, BLUE_BAT
+
+;per evitare moltiplicazioni sempre più pesanti,
+;precarico i valori di ogni inizio schermo, in base al livello
+TableStepIncreaseLevel
+		.byte #00, #06, #12, #18, #24, #30, #36, #42, #48, #54, #60
+
+Start
+	CLEAN_START
+    TITLE_SCREEN_SB ;a prescindere, va allo schermo dei titoli se parte da qui
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+NextFrame
+	VERTICAL_SYNC
+
+verifyReset
+	lsr SWCHB ;test Game Reset switch
+	bcs setTimer ;reset?
+	jmp Start
+	;ldx $1FF9   ;cambia banco - reset avvenuto, salta ai titoli nel banco1
+setTimer
+	lda #44 ;37 linee x 76 cicli per linea = 2812 cicli / 64 = 43
+	;se metto 45 mi ritrovo lo stesso vblank di keystone kapers
+	sta TIM64T
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;punto di raccordo tra i 2 banchi, dopo il timer per rimanere sincronizzati
+;da Banco 1 nel GAMEOVER, parte di qui e lo esegue solo 1 volta
+setValues
+	lda BooleanFirstStart ;azzerato da CLEAN_START nel banco1
+	bne noFirstStart ;deve eseguire il codice sotto solo una volta, quando parte il gioco
+	;CLEAN_START
+	lda #VOLUME
+	sta AUDV0
+	sta AUDV1
+;definizione variabili generali
+;dove appare GRP0
+	lda #COORD_Y_FIRST_LEVEL
+	sta YposGRP0
+	lda #50
+	sta XposGRP0
+	;definisco i puntatori per il GRP0
+	lda #<Frame0
+	sta PntrGRP0_low
+	lda #>Frame0
+	sta PntrGRP0_hi
+
+	;definisco i puntatori per PORTALE-GRP1
+	lda #<Portal0
+	sta PointerPortal_low
+	lda #>Portal0
+	sta PointerPortal_hi
+
+	lda #1
+	sta CTRLPF ;reflect Playfield - GRP priority over PF
+	sta LevelChanged		;da aggiustare forse
+	sta BooleanFirstStart
+	sta BooleanFirePressed ;Fallpit not jump at the begin game :)
+	;per evitare che Harry cade appena avviato gioco, per mancata collisione GRP0 e PF
+	lda #$ff
+	sta GRP0
+	sta PF2					;se cambiano le coordinate X di presenza iniziale, vedere quale PF usare
+	;valore energia iniziale
+	lda #FIRST_NUM_ENERGY
+	sta FirstDigit
+	lda #SECOND_NUM_ENERGY
+	sta SecondDigit
+	lda #THIRD_NUM_ENERGY
+	sta ThirdDigit
+	;fine impostazione energia
+
+	;con gli assegnamenti sotto
+	;non mi serve inizilizzare il cursore
+	;perchè al primo controllo che posizione e punto di partenza
+	;combaciano il cursore viene impostato
+	lda #START_POINT_VERTICAL_SPRING
+	sta YposGRP1
+	lda #START_POINT_SPRING_VERTICAL2
+	sta YposGRP3
+	ldx #0
+	jmp ScanLoopTVImage
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+noFirstStart
+; inizializzo variabili - quelli che metto a zero,  servono??????
+	lda #0					;azzero i cursori - serve per tutte??
+	sta CursorFrame_GRP0
+	;sta CursorFrame_STATUA ;se non la uso non serve
+	sta CursorFramePortal
+
+	;reset GRP0 copies because score
+	sta NUSIZ0
+	;per far ripartire dalla cima il futuro disegno dello sprite
+	lda YposGRP0
+	sta CursorScanLineY_GRP0	;questa la manipolo per disegnare lo sprite
+	;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+	;carico presenza lingotti usando 2 byte
+	;1 per livello sopra e 1 per livello sotto
+	;l'aggiornamento presenza lingotti avverrà a cambio livello
+	lda LevelChanged		;inizializzata prima del ciclo Frame
+	cmp NrLevel			;primo avvio è 0 - il controllo con LevelChanged=1 fa caricare i lingotti
+	beq Proseguimento
+	lda NrLevel
+	sta LevelChanged
+	lda #%10000000
+	sta CursorForGold	;lo sposto dentro la macro joystick SPOSTA_DX(SX)_CURSORE_LINGOTTO_MACRO altrimenti devo fare cicli for in varie sezioni
+	CARICA_PRESENZE_LINGOTTI_MACRO
+	;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+Proseguimento
+	;GOLD_YES_NO_MACRO ;messo qui, fa vedere il lingotto per 1 fotogramma
+	;(quando si entra nello schermo) anche se già preso
+
+	VERIFY_END_LEVEL_MACRO ;taken all gold enter in the portal
+	;se sono in fase di passaggio di livello, salto il controllo del joystick
+	;altrimenti se entro nel portale saltando, Harry non appare!?!#
+	lda BooleanPassaggioTraLivelli;TimerPauseLevel
+	beq checkJoystick
+	;verifico se ultimo livello
+	;se sì, passo di banco e visualizzo Pacal
+	lda NrLevel
+	cmp #NUM_GAME_LEVELS ;numero di livelli da fare per terminare il gioco
+	bne .proseguiColGioco
+	;altrimenti
+	lda #2
+	sta BooleanGameOver
+	lda #0
+	sta CursorSound0
+	sta CursorSound1
+	LAST_SCREEN_PAKAL
+
+.proseguiColGioco
+	jmp avoidCheckJoystick
+
+checkJoystick
+	;se Harry corre sul primo livello BooleanHarrySuSecondoLivello==0
+	lda YposGRP0
+	cmp #COORD_Y_FIRST_LEVEL
+	bne noPrimoLivello
+	lda #0
+	sta BooleanHarrySuSecondoLivello
+	jmp noSecondoLivello 
+noPrimoLivello
+
+	;se Harry corre sul secondo livello BooleanHarrySuSecondoLivello==1
+	;lda YposGRP0 ;altrimenti Harry cade nella VerificaSeCade dentro joystick, perchè non c'è collisione con PF0
+	cmp #COORD_Y_SECOND_LEVEL
+	bne noSecondoLivello ;se salta Harry non è su secondo livello
+	lda #1 ;Harry è su secondo livello
+	sta BooleanHarrySuSecondoLivello
+noSecondoLivello
+
+	lda BooleanGameOver
+	beq verificaFaseScala
+	jmp Animation;timerForScreenTitle;prima era jmp FineJoy0 ;dentro macro Joystick
+
+	JOYSTICK_MACRO
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+Animation
+	;questo controllo funziona senza inizializzazioni
+	;perchè la variabile NrScreen cambia di volta in volta dentro la macro
+	ANIMATION_GRPX_MACRO
+	lda ScreenChanged
+	cmp NrScreen
+	bne schermataCambiata
+	jmp moveAll
+schermataCambiata
+	lda NrScreen
+	sta ScreenChanged
+	LOAD_ATTENDANCE_PACKAGES_MACRO
+
+moveAll
+	ldy #0
+	;MOTORE_MOVIMENTI_SU_GIU_MACRO
+	lda GRPX_1 ;se è flame non si muove!
+	and #%00000111
+	cmp #2
+	bne movement
+	lda #START_POINT_VERTICAL_SPRING
+	sta YposGRP1
+	jmp avoid
+movement
+	lda #START_POINT_VERTICAL_SPRING
+	sta Temp
+	lda #ARRIVAL_POINT_SPRING_VERTICAL1
+	sta Temp2
+	ldx #0
+	jsr movementsUpDown
+	;MOTORE_MOVIMENTI_SX_DX_MACRO  
+avoid
+	jsr movementsLeftRight
+
+	ldy #1
+	;MOTORE_MOVIMENTI_SX_DX_MACRO
+	jsr movementsLeftRight
+
+	ldy #2
+	;MOTORE_MOVIMENTI_SU_GIU_MACRO
+	lda #START_POINT_SPRING_VERTICAL2
+	sta Temp
+	lda #ARRIVAL_POINT_SPRING_VERTICAL2
+	sta Temp2
+	ldx #1
+	jsr movementsUpDown
+	;MOTORE MOVIMENTI SX DX
+	jsr movementsLeftRight
+
+	ldy #3
+	;MOTORE MOVIMENTI SX DX
+	jsr movementsLeftRight
+
+	GOLD_YES_NO_MACRO
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+timerForScreenTitle
+	lda BooleanGameOver
+	beq avoidCheckJoystick
+	inc TimerTitleScreen
+	lda TimerTitleScreen
+	cmp #240 ;tempo di attesa
+	bne avoidCheckJoystick
+
+	TITLE_SCREEN_SB
+
+avoidCheckJoystick
+	lda #1
+	sta BooleanTemp
+	;position GRP0
+	POSITIONING_FALLPIT_MACRO
+	;viene elaborato da PositionElement cosa c'è nell'accumulatore
+	jsr PositionElement
+
+	lda #$30			;missile 1 big!
+	sta NUSIZ1			;1 copy
+	ldy #3				;passo il M1 esempio: sta RESP0,y - sta HMP0,y
+	lda NrScreen
+	beq LeftWall			;se schermo zero muro a sx
+	cmp #7				;se schermo 7 muro a dx
+	beq RightWall
+	lda #0
+	sta PresenzaMuro	;per scrivere 0 che disattiva ENAM1
+	;central position missile for the ladders
+	lda #80
+	;sotto la userò per attivare/disattivare missile1 senza fare controlli: lda PresenzaMuro sta ENAM1
+	jmp wallOrLadder
+RightWall
+	lda #0
+	sta BooleanLadder    ;altrimenti ultimo schermo il muro diventa una ladder se penultimo schermo ha ladder
+	lda #COORD_WALL_RIGHT
+	jmp writeWall
+LeftWall	
+	lda #COORD_WALL_LEFT
+writeWall
+	ldx #COLOR_WALL
+	stx COLUP1
+	ldx #2
+	stx PresenzaMuro	;per scrivere 2 che attiva ENAM1
+	;sotto la userò per attivare/disattivare missile1 senza fare controlli: lda PresenzaMuro sta ENAM1
+
+wallOrLadder
+	;o il muro o la ladder vengono posizionati comunque
+	;paramentri passati Y e AC
+	jsr PositionElement
+	
+	POSITIONING_PORTAL_MACRO ;qui dentro decido la X dove metterlo in base allo schermo
+	;viene elaborato da PositionElement cosa c'è nell'accumulatore
+	jsr PositionElement
+
+	CHANGE_SCREEN_MACRO
+	;VERIFY_END_LEVEL_MACRO
+
+	;TEMPORIZZA_ENTRATA_PORTALE_MACRO
+	;USCITA_PORTALE_MACRO
+	lda NrScreen
+	bne Loopa
+	sta BooleanLadder ;altrimenti primo schermo il muro diventa una ladder, se il secondo schermo ha ladder e torno indietro
+
+Loopa
+	lda INTIM
+    bne Loopa
+
+; Disable VBLANK
+    ldx #$0
+    stx VBLANK  
+;ultima linea prima del scanloop
+
+; Draw the 192 scanlines - parto da 2 per avere 262 linee su schermo
+	ldx #2		;imposto indice beam
+
+	sta CXCLR
+	sta WSYNC	;wait for next scanline
+	sta HMOVE	;faccio fare lo spostamento
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; begin kernel draw on the screen
+begin
+	;visualizza faccia MAYA all'ultimo quadro
+	lda CursorNumScreen;lda PF2_ram; CursorNumScreen
+	cmp #79
+	bne firstBlock
+	VISUALIZZA_FACCIA_SB
+	;visualizza faccia MAYA all'ultimo quadro
+;PRIMO BLOCCO
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Primo blocco pf roccia
+firstBlock
+	PF_SOPRA_MACRO ; Prima - 1 scanline
+	inx
+    cpx #14
+	bne firstBlock
+
+	DRAW_STALACTITES_MACRO
+	;momento di buio per riassestare colori PF
+	;linea nera
+	lda #$00
+	sta HMP0					;altrimenti ad ogni HMOVE si sballa
+    ;sta HMP1					;altrimenti ad ogni HMOVE si sballa
+    sta HMM1					;altrimenti ad ogni HMOVE si sballa
+	sta WSYNC
+	sta COLUPF
+	;lda #COLOR_WATER
+    ;sta COLUBK					;potrei levarla???????????????????
+	lda PresenzaMuro
+	sta ENAM1
+
+vaiOltre
+	lda #$ff					;riempio a priori pf0 e pf1 perchè saranno sempre pieni
+	sta PF0						;valutare se renderli permanenti all'inizio programma
+	sta PF1
+	;gestione PF2 - caricato dal CHANGE_SCREEN_MACRO
+	lda PF2_ram
+	sta PF2
+
+	inx
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;verifico se lo schermo è lo 0 o il 7;
+;se 0 il portale viene disegnato sopra
+;se 7 il portale viene disegnato sotto
+;dove non c'è portale viene disegnato solo il GRP0
+	lda NrScreen ; se schermo zero il portale va sopra
+	beq PortalUp
+	cmp #7						;se schermo 8 il portale va sotto
+	bne cycleSpringUp
+
+NoPortalUp
+	DRAW_GRP0_MACRO
+	inx
+	cpx #COORD_Y_FIRST_BLACK_LINE
+	bne NoPortalUp
+	jmp blackLine
+
+PortalUp
+	jsr portalize				;disegna anche GRP0 nella subroutine
+	inx
+	cpx #COORD_Y_FIRST_BLACK_LINE
+	bne PortalUp
+	jmp blackLine
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+cycleSpringUp
+	DRAW_GRP0_MACRO
+	inx
+	cpx YposGRP1 ;#22
+	bne cycleSpringUp
+		
+	lda #0
+	sta CursorFrame_GRPX ; scansiona il GRPX
+
+loader0
+	lda #0
+	sta IndiceY
+
+	jsr unpackWithPreLoad
+ScanLoop1
+    jsr draw_GRP0_GRP1
+    inx
+    cpx #56
+	bne ScanLoop1
+
+	lda #0
+	sta CursorFrame_GRPX
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+loader1
+	lda #1
+	sta IndiceY
+
+	jsr unpackWithPreLoad
+ScanLoop2
+    DRAW_GRP0_GRP1_GENERIC_MACRO;disegna_GRP0_GRP1-TOPO_MACRO
+    ;LADDER_YES_NO_MACRO
+    inx
+    cpx #COORD_Y_FIRST_BLACK_LINE;#70
+	bne ScanLoop2
+
+blackLine
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+	;spengo il muro-missile1 qui dentro
+	jsr DrawBlackLine;DRAW_BLACK_LINE_MACRO
+    ;LADDER_YES_NO_MACRO
+	inx
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; primo ripiano dove si corre - Primo colore
+ScanLoop3
+	DRAW_GRP0_PF_FIRSTLINE_MACRO
+    LADDER_YES_NO_MACRO
+    inx
+
+; primo ripiano dove si corre - Secondo colore
+ScanLoop4
+	DRAW_GRP0_PF_GROUND_MACRO
+    LADDER_YES_NO_MACRO
+	inx
+	cpx #89
+	bne ScanLoop4
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; linea (nera) sotto il primo ripiano
+thirdBlackLine
+	jsr DrawBlackLine;DRAW_THIRD_BLACK_LINE_MACRO
+    ;LADDER_YES_NO_MACRO
+	inx
+;ultima parte della ladder
+    lda BooleanLadder
+    beq ScanLoop5
+endLadder    
+    DRAW_GRP0_MACRO
+    LADDER_YES_NO_MACRO
+	inx
+	cpx #126
+    bne endLadder
+    jmp preLoader3
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; attivo missile1-muro (se c'è)
+ScanLoop5
+	;riga 90
+    DRAW_GRP0_SET_MISSILE_MACRO
+	inx
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Disegna il portale sotto se è lo schermo 8
+	lda NrScreen
+	beq ScanLoop23 ;saltava a scanloop22 ma creava glitch schermo 0 con GRP1 sotto (portale?)
+	cmp #7
+	bne cycleSpringDown
+
+	lda #0 ;puntatore a Portal0
+	sta CursorFramePortal ;deve essere reinizializzata
+PortalDown
+	;draw_GRP0_GRP1-PORTALE_MACRO
+	jsr portalize
+	inx
+	cpx #140
+	bne PortalDown
+	jmp forthBlackLine
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+cycleSpringDown
+	DRAW_GRP0_MACRO
+	inx
+	cpx YposGRP3;#22
+	bne cycleSpringDown
+		
+	lda #0
+	sta CursorFrame_GRPX ; scansiona il GRPX
+
+loader2
+	lda #2
+	sta IndiceY
+
+	jsr unpackWithPreLoad
+ScanLoop11
+    jsr draw_GRP0_GRP1;draw_GRP0_GRP1_GENERICO_MACRO
+    inx
+    cpx #126
+	bne ScanLoop11
+;mi serve per l'ultimo oggetto, altrimenti sballa il puntatore
+preLoader3
+	lda #0
+	sta CursorFrame_GRPX
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+loader3
+	lda #3
+	sta IndiceY
+
+	jsr unpackWithPreLoad
+ScanLoop22
+	;non c'era la chiamata alla subroutine. PERCHÈ?????????
+    jsr draw_GRP0_GRP1;draw_GRP0_GRP1_GENERICO_MACRO
+    inx
+    cpx #COORD_Y_SECOND_BLACK_LINE;#140
+	bne ScanLoop22
+
+	jmp forthBlackLine
+ScanLoop23
+	DRAW_GRP0_MACRO
+    inx
+    cpx #COORD_Y_SECOND_BLACK_LINE;#140
+	bne ScanLoop23
+
+forthBlackLine	
+	DRAW_FORTH_BLACKLINE_AND_GROUND_MACRO
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+	;jsr DrawBlackLine
+	;non uso la macro, perchè bastano 2 righe per farla
+	;lda #0
+	;inx
+	;sta WSYNC
+	;sta COLUPF
+	jsr DrawBlackLine
+    ;COLLISSIONE_LINGOTTI_MACRO messa dentro a DRAW_FORTH_BLACKLINE_AND_GROUND_MACRO
+	ENERGY_COUNTER_MACRO ; + onde 16 scanline?
+    SHOW_GOLD_TAKEN_MACRO
+
+ScanLoopTVImage
+	sta WSYNC
+    inx
+    cpx #192
+	bne ScanLoopTVImage
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+finale
+; Reenable VBLANK for bottom (and top of next frame)
+	lda #2
+    sta VBLANK
+; 30 lines of overscan
+	ldx #30
+LVOver
+	sta WSYNC
+	lda #35 ;30 linee x 76 cicli per linea = 2280 cicli / 64 = 35
+	sta TIM64T
+	
+	lda #0 ;#BLACK
+	sta PF0
+	sta PF1
+	sta PF2
+	sta COLUPF
+	sta COLUBK
+	sta ENAM1
+	sta GRP0
+	sta GRP1
+
+	;SUONA_MACRO
+	GESTIONE_SUONO_SB
+waveIt
+	WAVES_GENERATOR
+LoopaOverscan
+    lda INTIM
+    bne LoopaOverscan
+	;dex
+	;bne LVOver
+;Go back and do another frame
+    jmp NextFrame
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; SUBROUTINE
+PositionElement
+;viene elaborato cosa c'è nell'accumulatore 
+;posizionamento fine        
+	sec
+	sta WSYNC	; start a new line
+	bit 0
+.DivideLoop
+	sbc #15		; subtract 15
+	bcs .DivideLoop	; branch until negative
+	eor #7		; calculate fine offset
+	asl
+	asl
+	asl
+	asl
+	sta RESP0,y	; fix coarse position
+	sta HMP0,y
+	rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; SUBROUTINE
+DrawBlackLine
+	ldy CursorFrame_GRP0
+	lda (PntrGRP0_low),y    ;carico i dati e li scrivi dopo WSYNC 
+	sta Temp                ;salvo questi in Temp perchè richedono più cicli
+	lda ColorFrame0,y       ;carico il colore nell'ACCUMULATORE e lo scrivo dopo WSYNC 
+	ldy #0
+	sta WSYNC
+	sty ENAM1	        	;spengo missile1
+	sty GRP1                ;spengo GRP1
+	sty COLUPF
+	cpx CursorScanLineY_GRP0
+	bne exitFromBlackLine      ;controlla il risultato di cpx
+	sta COLUP0              ;valore dentro ACCUMULATORE
+	lda Temp
+	sta GRP0
+	beq exitFromBlackLine      ;quando a zero GRP0 è terminato
+	inc CursorFrame_GRP0
+	inc CursorScanLineY_GRP0
+exitFromBlackLine       
+	rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; SUBROUTINE
+portalize
+	; CursorFramePortal viene azzerato a inizio Frame
+	ldy CursorFramePortal
+	lda (PointerPortal_low),y
+	inc CursorFramePortal
+	
+	ldy CursorFrame_GRP0
+	cpx CursorScanLineY_GRP0
+	sta WSYNC
+	sta GRP1
+	bne exitFromPortalize    ;controlla il risultato di cpx
+	lda (PntrGRP0_low),y
+	sta GRP0
+	lda ColorFrame0,y
+	sta COLUP0
+	beq exitFromPortalize
+	inc CursorFrame_GRP0
+	inc CursorScanLineY_GRP0
+exitFromPortalize
+	rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; SUBROUTINE
+unpackWithPreLoad	
+    DRAW_GRP0_MACRO
+    UNPACK_MACRO_1
+	inx
+	DRAW_GRP0_MACRO
+    UNPACK_MACRO_2
+	inx
+    ; a scan 61 posso inserire qui il controlo per la ladder????????????????????????????????????????????????
+    ;definisco se viene specchiato il GRPX
+    DRAW_GRP0_MACRO
+    ldy IndiceY
+    lda CursorSpringOne,y;REFP1_RAM,y
+    sta REFP1; CursorSpringOne può assumere valore 1 o -1 ($ff)
+    ;ci scrivo direttamente senza controllo e ottengo l'effetto desiderato
+    inx
+    DRAW_GRP0_PRELOAD_GRP0_MACRO ;positioning here
+	inx
+
+	rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+movementsUpDown
+	lda FrqFrameGRPX
+	and #%00000010 ;MovementSpeedMask1,y; velocità di aggiornamento posizione
+	bne exitMovementUpDown
+	lda YposGRP1,y
+	cmp Temp
+	bne otherMovementUpDown
+	lda #1
+	sta CursorSpringFive,x
+	jmp doMovementUpDown
+otherMovementUpDown
+	lda YposGRP1,y ; all'inizio i 2 valori devono combaciare. Altrimenti non si muove.
+	cmp Temp2 ;quando successivamente combaciano, c'è il cambio di rotta
+	bne doMovementUpDown
+	lda #$ff ;carico -1 nell'accumulatore
+	sta CursorSpringFive,x
+doMovementUpDown
+	clc
+	lda CursorSpringFive,x
+	adc YposGRP1,y ; addizione in complemento 2
+	sta YposGRP1,y
+exitMovementUpDown
+	rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;SUBROUTINE
+movementsLeftRight
+	lda FrqFrameGRPX
+	and MovementSpeedMask1,y ;velocità di aggiornamento posizione
+	bne .endMovements
+	lda XposGRP1,y ; caricato e usato in .other
+	cmp PartenzaUno,y
+	bne .other
+	lda #1
+	sta CursorSpringOne,y
+	jmp .opera
+.other
+	;lda XposGRP1,y ; caricato sopra
+	cmp ArrivoUno,y ; quando successivamente combaciano, c'è il cambio di rotta
+	bne .opera
+	lda #$ff ; carico -1 nell'accumulatore
+	sta CursorSpringOne,y
+.opera
+	clc
+	lda CursorSpringOne,y
+	adc XposGRP1,y
+	sta XposGRP1,y
+.endMovements
+	;se Da e A sono uguali GRPX non si deve muovere
+	lda PartenzaUno,y
+	cmp ArrivoUno,y
+	bne esciDaMSD
+	sta XposGRP1,y
+esciDaMSD
+	;lda CursorSpringOne,y ; può assumere valore 1 o -1 ($ff)
+	;sta REFP1_RAM,y ; scrivo direttamente nel registro, ottenendo l'effetto voluto
+	rts
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;SUBROUTINE
+draw_GRP0_GRP1
+	ldy CursorFrame_GRPX
+	lda (PntrGRP1_low),y
+	beq .sprt0
+	inc CursorFrame_GRPX
+	;inc CursorY_GRP1
+	;stx ENAM1
+.sprt0
+	ldy CursorFrame_GRP0
+	cpx CursorScanLineY_GRP0
+	sta WSYNC
+	sta GRP1;,2;,tempx
+	bne .finEsci    ;controlla il risultato di cpx
+	lda (PntrGRP0_low),y
+	sta GRP0
+	lda ColorFrame0,y
+	sta COLUP0
+	beq .finEsci
+	inc CursorFrame_GRP0
+	inc CursorScanLineY_GRP0
+.finEsci
+	rts
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+WhoAppearsOnTheScreen
+;  11 velocità movimento
+;    111 numero di copie
+;       111 cosa appare
+; il primo GRPX si muove solo in verticale, il secondo solo in orizzontale.
+; uso una sola velocità di movimento
+; degli 8 schermi solo 6 avranno qualcosa dentro
+; il primo e l'ottavo conterranno i portali
+; quindi bastano 12byte (contengono 2 dati grp1) caricati al volo per poi portare a zero solo i bit che indicano lingotti
+
+WhoAppearsOnTheScreenL0
+	.byte #%11100010, #%11000011 ;flame - mouse
+	.byte #%01110101, #%00000000 ;spider - nothing
+
+	.byte #%10100101, #%00000010 ;spider - ladder
+	.byte #%00000000, #%10000011 ;nothing - mouse
+
+	.byte #%11001101, #%11000011 ;spider - mouse
+	.byte #%01100101, #%00000001 ;spider - gold
+
+	.byte #%11110010, #%00000001 ;flame - gold
+	.byte #%10010101, #%00000000 ;spider - nothing
+
+	.byte #%10100101, #%00000010 ;spider - ladder
+	.byte #%00000000, #%11000011 ;nothing - mouse
+
+	.byte #%11110010, #%11000011 ;flame - mouse
+	.byte #%11010101, #%00000000 ;spider - nothing
+
+WhoAppearsOnTheScreenL1
+	.byte #%11010101, #%11000011 ;spider - mouse
+	.byte #%00000000, #%11010011 ;nothing - mouse
+
+	.byte #%11100010, #%11100011 ;flame - mouse
+	.byte #%01011101, #%00000001 ;spider - gold
+
+	.byte #%00110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%11010011 ;nothing - mouse
+
+	.byte #%00100010, #%11000011 ;flame - mouse
+	.byte #%10100101, #%11000011 ;spider - mouse
+
+	.byte #%00100010, #%01000011 ;flame - mouse
+	.byte #%00000000, #%10010011 ;nothing - mouse
+
+	.byte #%10100101, #%00000001 ;spider - gold
+	.byte #%11001101, #%00000000 ;spider - nothing
+
+WhoAppearsOnTheScreenL2
+	.byte #%00110010, #%11010100 ;flame - cobra
+	.byte #%11100111, #%00000001 ;bat -gold
+
+	.byte #%10001111, #%00000000 ;bat - nothing
+	.byte #%11000101, #%10100011 ;spider - mouse
+
+	.byte #%00100010, #%11000011 ;flame - mouse
+	.byte #%11100101, #%00000100 ;spider - cobra
+
+	.byte #%11110010, #%11010011 ;flame - mouse
+	.byte #%10100111, #%00100100 ;bat - cobra
+
+	.byte #%01100101, #%00000010 ;bat - ladder
+	.byte #%00000000, #%11000001 ;nothing - gold
+
+	.byte #%11110010, #%11000011 ;flame - mouse
+	.byte #%11010111, #%10000011 ;bat - mouse
+
+WhoAppearsOnTheScreenL3
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%10110111, #%10100011 ;nothing - mouse
+
+	.byte #%11110010, #%00110100 ;flame - cobra
+	.byte #%01100101, #%00000100 ;spider - cobra
+
+	.byte #%01011111, #%00000001 ;bat - gold
+	.byte #%11010101, #%10000011 ;spider - mouse
+
+	.byte #%01100111, #%00000010 ;bat - ladder
+	.byte #%00000000, #%10010011 ;nothing - mouse
+
+	.byte #%11100010, #%11000011 ;flame - mouse
+	.byte #%10011111, #%00000000 ;bat - nothing
+
+	.byte #%11110010, #%11000001 ;flame - gold
+	.byte #%10110111, #%01000011 ;bat - mouse
+
+WhoAppearsOnTheScreenL4
+	.byte #%11100010, #%00000000 ;flame - nothing
+	.byte #%10110101, #%00000000 ;spider - nothing
+
+	.byte #%10010010, #%00110100 ;flame - cobra
+	.byte #%11001111, #%11000100 ;bat - cobra
+
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%10010011 ;nothing - mouse
+
+	.byte #%11110010, #%00010100 ;flame - cobra
+	.byte #%10010101, #%00000001 ;spider - gold
+
+	.byte #%11110111, #%00000010 ;bat - ladder
+	.byte #%00000000, #%10000011 ;nothing - mouse
+
+	.byte #%11110010, #%01011011 ;flame - mouse
+	.byte #%11110101, #%11000001 ;spider - gold
+
+WhoAppearsOnTheScreenL5
+	.byte #%11100111, #%11000110 ;bat - viper
+	.byte #%11100101, #%00011100 ;spider - cobra
+
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%00000011 ;nothing - mouse 
+
+	.byte #%11110010, #%11001100 ;flame - cobra
+	.byte #%10100111, #%00000001 ;bat - gold
+
+	.byte #%11110010, #%00000001 ;flame - gold
+	.byte #%10000101, #%11110100 ;spider - cobra
+
+	.byte #%11100101, #%01010110 ;spider - viper
+	.byte #%11000111, #%00000000 ;bat - nothing
+
+	.byte #%10011111, #%00000010 ;bat - ladder
+	.byte #%00000000, #%01110011 ;nothing - mouse
+
+WhoAppearsOnTheScreenL6	
+	.byte #%11010111, #%00000010 ;bat - ladder
+	.byte #%00000000, #%00000011 ;nothing - mouse
+
+	.byte #%00110010, #%11100110 ;flame - viper
+	.byte #%11100101, #%10000011 ;spider - mouse
+
+	.byte #%11011111, #%00000001 ;bat - gold
+	.byte #%01110101, #%00000000 ;spider - nothing
+
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%10010011 ;nothing - mouse
+
+	.byte #%11100010, #%11000110 ;flame - viper
+	.byte #%11011101, #%00000000 ;spider - nothing
+
+	.byte #%01100101, #%00000001 ;spider - gold
+	.byte #%11100111, #%11000011 ;bat - mouse
+
+WhoAppearsOnTheScreenL7	
+	.byte #%11110010, #%10000100 ;flame - cobra
+	.byte #%11110101, #%00000001 ;spider - gold
+
+	.byte #%10000101, #%11110110 ;spider - viper
+	.byte #%00000111, #%10000000 ;bat - nothing
+
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%01000011 ;nothing - mouse
+
+	.byte #%11100010, #%11100110 ;flame - viper
+	.byte #%00000111, #%11100100 ;bat - cobra
+
+	.byte #%11000111, #%00000010 ;bat - ladder
+	.byte #%00000000, #%11010100 ;nothing - cobra
+
+	.byte #%11110010, #%00000001 ;flame - gold
+	.byte #%01010101, #%11100100 ;spider - cobra
+
+WhoAppearsOnTheScreenL8
+	.byte #%10001101, #%11100100 ;spider - cobra
+	.byte #%00000000, #%11010110 ;nothing - viper
+		
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%00010100 ;nothing - cobra
+
+	.byte #%11100010, #%11000110 ;flame - viper
+	.byte #%10100111, #%00000001 ;bat - gold
+
+	.byte #%11110010, #%11110110 ;flame - viper
+	.byte #%10001101, #%10000011 ;spider - mouse
+	
+	.byte #%11100010, #%11000001 ;flame - gold
+	.byte #%10010111, #%11010110 ;bat - viper
+
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%00110100 ;nothing - cobra
+
+WhoAppearsOnTheScreenL9
+	.byte #%11100010, #%00000000 ;flame
+	.byte #%00000000, #%00000000
+
+	.byte #%11110010, #%00000010 ;flame - ladder
+	.byte #%00000000, #%00000000
+
+	.byte #%11100010, #%00000000 ;flame
+	.byte #%00000000, #%00000000
+
+	.byte #%11100010, #%00000001 ;flame - gold
+	.byte #%00000000, #%00000000
+	
+	.byte #%11100010, #%00000000 ;flame
+	.byte #%00000000, #%00000001 ;gold
+
+	.byte #%11110010, #%00000000 ;flame 
+	.byte #%00000000, #%00000100 ;cobra
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+DaA
+; 1111 da
+;     1111 a
+; usati per prelevare dati da CoordinateDaA
+; se combaciano GPRX non si muove
+;***************************************************
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;start from here
+;level 0
+	.byte #%00100010, #%01010111 ;flame - mouse
+	.byte #%00100010, #%00000000 ;spider - nothing
+
+	.byte #%00100010, #%00000000 ;spider - ladder
+	.byte #%00000000, #%00101010 ;nothing - mouse
+
+    .byte #%10011001, #%00010100 ;spider - mouse
+	.byte #%00100010, #%01100110 ;pipstrello - gold
+
+	.byte #%00100010, #%01100110 ;flame - gold
+	.byte #%00100010, #%01110111 ;spider - nothing
+
+	.byte #%00100010, #%00000000 ;bat - ladder
+	.byte #%00000000, #%00110111 ;nothing - mouse
+
+    .byte #%00100010, #%00111001 ;flame - mouse
+	.byte #%01000100, #%00000000 ;spider - nothing
+
+;level 1
+	.byte #%00100010, #%10011100 ;spider - mouse
+	.byte #%00000000, #%00011000 ;nothing - mouse
+
+	.byte #%11001100, #%00010011 ;flame - mouse
+	.byte #%00000000, #%01100110 ;spider - gold
+
+    .byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%00100110 ;nothing - mouse
+
+	.byte #%00100010, #%01011010 ;flame - mouse
+	.byte #%00100010, #%00100110 ;spider - mouse
+
+    .byte #%00100010, #%10001011 ;flame - mouse
+	.byte #%00000000, #%00111000 ;nothing - mouse
+
+	.byte #%00100010, #%01100110 ;spider - gold
+	.byte #%00010001, #%00000000 ;spider - nothing
+
+;level 2
+	.byte #%00100010, #%01000100 ;flame - cobra
+	.byte #%00010011, #%01100110 ;bat - gold
+
+	.byte #%00011001, #%00000000 ;bat - nothing
+	.byte #%01100110, #%00000100 ;spider - mouse
+
+    .byte #%00100010, #%00010100 ;flame - mouse
+	.byte #%00010001, #%01100110 ;spider - cobra
+
+	.byte #%00100010, #%00001000 ;flame - mouse
+	.byte #%00010001, #%01000100 ;bat - cobra
+
+	.byte #%00100010, #%00000000 ;spider - ladder
+	.byte #%00000000, #%01100110 ;nothing - gold
+
+    .byte #%00100010, #%00000010 ;flame - mouse
+	.byte #%00010101, #%10011100 ;bat - mouse
+
+;level 3
+	.byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%00000100 ;nothing - mouse
+
+    .byte #%00100010, #%01000100 ;flame - cobra
+	.byte #%00100010, #%01100110 ;spider - cobra
+
+	.byte #%00000000, #%01100110 ;bat - gold
+	.byte #%10001000, #%00101010 ;spider - mouse
+
+	.byte #%00000100, #%00000000 ;bat - ladder
+	.byte #%00000000, #%01001000 ;nothing - mouse
+
+	.byte #%00100010, #%10101100 ;flame - mouse
+	.byte #%01000100, #%01110111 ;bat - nothing
+
+    .byte #%00100010, #%01100110 ;flame - gold
+	.byte #%01000100, #%00000110 ;bat - mouse
+
+;level 4
+	.byte #%11001100, #%10101100 ;flame - nothing
+	.byte #%00100010, #%00000000 ;spider - nothing
+
+	.byte #%01000100, #%00100010 ;flame - cobra
+	.byte #%00011001, #%10001000 ;bat - cobra
+
+    .byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%00010101 ;nothing - mouse
+
+	.byte #%00100010, #%01000100 ;flame - cobra
+	.byte #%01000100, #%01100110 ;spider - gold
+
+	.byte #%00000100, #%00000000 ;bat - ladder
+	.byte #%00000000, #%00010111 ;nothing - mouse
+
+    .byte #%00100010, #%00001000 ;flame - mouse
+	.byte #%01000100, #%01100110 ;spider - gold
+
+;level 5
+	.byte #%00010011, #%00111001 ;bat - mouse
+	.byte #%00100010, #%01000100 ;spider - cobra
+
+	.byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%00101010 ;nothing - mouse
+
+    .byte #%00100010, #%10011001 ;flame - cobra
+	.byte #%00010011, #%01100110 ;bat - gold
+
+	.byte #%00100010, #%01100110 ;flame - gold
+	.byte #%00100010, #%01000100 ;spider - cobra
+
+	.byte #%00100010, #%00001000 ;spider - viper
+	.byte #%00000111, #%00000000 ;pipstrello - nothing
+
+    .byte #%00010001, #%00111001 ;pipstrello - ladder
+	.byte #%00000000, #%00000100 ;nothing - mouse
+
+;level6
+	.byte #%00010110, #%00000000 ;bat - ladder
+	.byte #%00000000, #%00001000 ;nothing - mouse
+
+	.byte #%00100010, #%00100100 ;flame - viper
+	.byte #%00010001, #%00101010 ;spider - mouse
+
+    .byte #%10001000, #%01100110 ;bat - gold
+	.byte #%00100010, #%00000000 ;spider - nothing
+
+	.byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00100010, #%00110110 ;nothing - mouse
+
+    .byte #%00100010, #%01010111 ;flame - viper
+	.byte #%01010101, #%00000000 ;spider - nothing
+
+	.byte #%00100010, #%01100110 ;spider - gold
+	.byte #%00010100, #%00110111 ;bat - mouse
+
+;level 7
+	.byte #%00100010, #%10001000 ;flame - cobra
+	.byte #%01000100, #%01100110 ;spider - gold
+
+	.byte #%11001100, #%00000100 ;spider - viper
+	.byte #%00001100, #%00101010 ;bat - nothing
+
+    .byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%01111010 ;nothing - mouse
+
+	.byte #%00100010, #%00000100 ;flame - viper
+	.byte #%00101010, #%11001100 ;bat - cobra
+
+	.byte #%01101100, #%00000000 ;bat - ladder
+	.byte #%00000000, #%01110111 ;nothing - cobra
+
+    .byte #%00100010, #%01100110 ;flame - gold
+	.byte #%01000100, #%11001100 ;spider - cobra
+
+;level 8
+	.byte #%01010101, #%11001100 ;spider - cobra
+	.byte #%00000000, #%00101000 ;nothing - viper
+
+	.byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%01110111 ;nothing - cobra
+
+    .byte #%11001100, #%01010111 ;flame - viper
+	.byte #%00100010, #%01100110 ;bat - gold
+
+	.byte #%00100010, #%00010011 ;flame - viper
+	.byte #%10011001, #%00110110 ;spider - mouse
+
+	.byte #%11001100, #%01100110 ;flame - gold
+	.byte #%10001000, #%00000010 ;bat - viper
+
+    .byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%01000100 ;nothing - cobra
+
+;level 9
+	.byte #%11001100, #%00000000 ;flame
+	.byte #%00000000, #%00000000
+
+	.byte #%00100010, #%00000000 ;flame - ladder
+	.byte #%00000000, #%00000000
+
+    .byte #%11001100, #%00000000 ;flame
+	.byte #%00000000, #%00000000
+
+	.byte #%11001100, #%01100110 ;flame - gold
+	.byte #%00000000, #%00000000
+
+	.byte #%11001100, #%00000000 ;flame
+	.byte #%00000000, #%01100110 ; - gold
+
+    .byte #%00100010, #%00000000 ;flame 
+	.byte #%00000000, #%01100110 ;: - cobra
+
+
+CoordinateDaA
+	.byte #$1c, #$24, #$2c, #$34, #$3c, #$44, #$4c, #$54, #$5c, #$64, #$6c, #$74, #$7c
+
+Heart
+		.byte $6C ; | XX XX  |
+		.byte $FE ; |XXXXXXX |
+		.byte $FE ; |XXXXXXX |
+		.byte $FE ; |XXXXXXX |
+		.byte $FE ; |XXXXXXX |
+		.byte $7C ; | XXXXX  |
+		.byte $38 ; |  XXX   |
+		.byte $10 ; |   X    |
+Number0
+        .byte $7E ; | XXXXXX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $7E ; | XXXXXX |
+Number1
+        .byte $38 ; |  XXX   |
+		.byte $18 ; |   XX   |
+		.byte $18 ; |   XX   |
+		.byte $18 ; |   XX   |
+		.byte $18 ; |   XX   |
+		.byte $18 ; |   XX   |
+		.byte $18 ; |   XX   |
+		.byte $7E ; | XXXXXX |
+Number2
+        .byte $7E ; | XXXXXX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $7E ; | XXXXXX |
+		.byte $60 ; | XX     |
+		.byte $60 ; | XX     |
+		.byte $60 ; | XX     |
+		.byte $7E ; | XXXXXX |
+Number3
+        .byte $7E ; | XXXXXX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $1E ; |   XXXX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $7E ; | XXXXXX |
+Number4
+        .byte $60 ; | XX     |
+		.byte $60 ; | XX     |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $7E ; | XXXXXX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+Number5
+        .byte $7E ; | XXXXXX |
+		.byte $60 ; | XX     |
+		.byte $60 ; | XX     |
+		.byte $7E ; | XXXXXX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $7E ; | XXXXXX |
+Number6
+        .byte $7E ; | XXXXXX |
+		.byte $60 ; | XX     |
+		.byte $60 ; | XX     |
+		.byte $7E ; | XXXXXX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $7E ; | XXXXXX |
+Number7
+        .byte $7E ; | XXXXXX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+Number8
+        .byte $7E ; | XXXXXX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $7E ; | XXXXXX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $7E ; | XXXXXX |
+Number9
+        .byte $7E ; | XXXXXX |
+		.byte $66 ; | XX  XX |
+		.byte $66 ; | XX  XX |
+		.byte $7E ; | XXXXXX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $06 ; |     XX |
+		.byte $7E ; | XXXXXX |
+
+Portal0
+    .byte $FF ; |XXXXXXXX|
+	.byte $C3 ; |XX    XX|
+	.byte $00 ; |        |
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $00 ; |        |
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $00 ; |        |
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $00 ; |        |
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $00 ; |        |
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $00 ; |        |
+	.byte $81 ; |X      X|
+    .byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $00 ; |        |
+	.byte $81 ; |X      X|
+    .byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $81 ; |X      X|
+	.byte $40 ; | X      |
+	.byte $81 ; |X      X|
+	.byte $F1 ; |XXXX   X|
+	.byte $81 ; |X      X|
+	.byte $7C ; | XXXXX  |
+	.byte $81 ; |X      X|
+	.byte $FF ; |XXXXXXXX|
+
+    org  $1FF8
+	rorg $FFF8
+	word 0      ;--- Bankswitiching hotspots ($1FF8,$1FF9)
+    word 0
+    word Start
+    word Start
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; BANK 1
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+	SEG
+    org  $2000
+	rorg $1000
+
+BankSwitch1
+	BANK1_SWITCH_TRAMPOLINE
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+Signature0
+        .byte #%00000000;--
+        .byte #%11101110;--
+        .byte #%10100010;--
+        .byte #%10101110;--
+        .byte #%11101010;--
+        .byte #%10001010;--
+        .byte #%10000000;--
+        .byte #%10000000;--
+Signature1
+        .byte #%00000000;--
+        .byte #%01110101;--
+        .byte #%01000100;--
+        .byte #%01000101;--
+        .byte #%01000101;--
+        .byte #%01000101;--
+        .byte #%01000000;--
+        .byte #%01110100;--
+Signature2
+        .byte #%00000000;--
+        .byte #%11011101;--
+        .byte #%01010101;--
+        .byte #%11011101;--
+        .byte #%00000101;--
+        .byte #%11011101;--
+        .byte #%00000000;--
+        .byte #%00000000;--
+Signature3
+        .byte #%00000000;--
+        .byte #%01011100;--
+        .byte #%01010100;--
+        .byte #%01010100;--
+        .byte #%01010100;--
+        .byte #%11011100;--
+        .byte #%00000000;--
+        .byte #%00000000;--
+Signature4
+        .byte #%00000000;--
+        .byte #%11101110;--
+        .byte #%10001010;--
+        .byte #%10001010;--
+        .byte #%11101010;--
+        .byte #%00101010;--
+        .byte #%00101010;--
+        .byte #%11101110;--
+Signature5
+        .byte #%00000000;--
+        .byte #%11101110;--
+        .byte #%10001000;--
+        .byte #%10001000;--
+        .byte #%11101110;--
+        .byte #%00100010;--
+        .byte #%00100010;--
+        .byte #%11101110;--
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+NameChapter0
+        .byte #%00000000;--
+        .byte #%01001010;--
+        .byte #%01001010;--
+        .byte #%01001010;--
+        .byte #%01001110;--
+        .byte #%01001010;--
+        .byte #%01001010;--
+        .byte #%11101010;--
+NameChapter1
+        .byte #%00000000;--
+        .byte #%11100100;--
+        .byte #%10000100;--
+        .byte #%10000100;--
+        .byte #%11000100;--
+        .byte #%10000101;--
+        .byte #%10000110;--
+        .byte #%11100100;--
+NameChapter2
+        .byte #%00000000;--
+        .byte #%01010100;--
+        .byte #%01010100;--
+        .byte #%01010100;--
+        .byte #%01011101;--
+        .byte #%01010101;--
+        .byte #%11010101;--
+        .byte #%01011101;--
+NameChapter3
+        .byte #%00000000;--
+        .byte #%10010100;--
+        .byte #%10010100;--
+        .byte #%10010100;--
+        .byte #%01011100;--
+        .byte #%01010100;--
+        .byte #%01010100;--
+        .byte #%01011100;--
+NameChapter4
+        .byte #%00000000;--
+        .byte #%11101010;--
+        .byte #%10001010;--
+        .byte #%10001010;--
+        .byte #%10001110;--
+        .byte #%10001010;--
+        .byte #%10001010;--
+        .byte #%11101110;--
+NameChapter5
+        .byte #%00000000;--
+        .byte #%01001110;--
+        .byte #%01001000;--
+        .byte #%10101000;--
+        .byte #%10101100;--
+        .byte #%10101000;--
+        .byte #%10101000;--
+        .byte #%10101110;--
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+StartBank1
+	CLEAN_START
+	ldx #0
+	jmp ScanLoopBank1
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+NextFrameBank1
+	VERTICAL_SYNC
+verificaResetBanco1
+	lsr SWCHB ;test Game Reset switch
+    bcs startGame ;reset?
+	jmp StartBank1
+startGame
+    lda #41 ;37 linee x 76 cicli per linea = 2812 cicli / 64 = 43 - era 45
+    sta TIM64T
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;punto di raccordo tra i 2 banchi, dopo il timer per rimanere sincronizzati
+;startGame
+	;se scermoPacal è visualizzato, il pulsante non deve avere effetto
+	lda BooleanGameOver
+	cmp #2
+	beq continueWithBank1
+	;verifica pulsante premuto per inizio gioco
+	lda #%10000000	;Fuoco?
+	bit INPT4
+	bne continueWithBank1
+	CLEAN_START
+	;lda #0
+	;sta BooleanFirstStart ;viene azzerato dentro CLEAN_START
+	AVVIO_GIOCO_SB;jmp AvvioGioco
+	;fine verifica pulsante premuto per inizio gioco
+
+continueWithBank1
+    lda #0
+	;sta CursorFrame_STATUA
+    sta CTRLPF
+
+    lda #3
+    sta NUSIZ0
+    sta NUSIZ1	; both players have 3 copies
+    sta WSYNC
+
+    LDA #1      ; 2 (10)
+    STA VDELP0  ; 3 (13)
+    STA VDELP1  ; 3 (16)
+
+    lda #66
+    jsr PosizioneElementiBank1
+    lda #0
+    sta GRP0
+    sta GRP1
+
+
+LoopaBank1
+	lda INTIM
+    bne LoopaBank1
+
+; Disable VBLANK
+    ldx #$0
+    stx VBLANK  
+;ultima linea prima del scanloop
+
+; Draw the 192 scanlines - parto da 1
+	ldx #1		; imposto indice beam
+	sta WSYNC	; wait for next scanline
+	sta HMOVE	; faccio fare lo spostamento
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Inizio del kernel che disegna su schermo
+IniziaBank1
+    lda #$00 ;BLACK
+	sta REFP0
+	sta REFP1
+    sta COLUBK
+	lda #COLOR_PRESENTATION_SCREEN
+    sta COLUPF
+    sta COLUP0
+    sta COLUP1
+	;jmp showFace
+;SWITCH CASE
+    ;game over if 0 or 1 shows title screen
+	;2 shows Pakal
+    lda BooleanGameOver
+    cmp #2
+	bmi screenTitle
+    ;if other the game ends with Pakal
+lastScreenPakal
+	lda #COLOR_PAKAL
+	sta COLUP0
+	sta COLUP1
+    jmp screenPakal
+
+;titoli
+screenTitle
+    lda #6 ;input for subroutine
+    jsr wsyncDiAttesa
+
+	;imposto la variabile per fare 3 linee uguali del PF
+	lda #3
+	sta Temp
+	ldy #4 ;così è a zero quando inizia il ciclo
+decrementaY
+	;per 3 linee, riposiziono il puntatore indietro
+	dey
+	dey
+	dey
+	dey
+ScanLoop
+; WSYNC and store playfield registers
+	sta WSYNC
+    inx
+	lda #0
+    sta PF0		; store first playfield byte
+
+	lda LOGO,y
+    iny
+    sta PF1		; store 2nd byte
+	lda LOGO,y
+    iny
+    sta PF2		; store 3rd byte
+; Here's the asymmetric part -- by this time the TIA clock
+; is far enough that we can rewrite the same PF registers
+; and display new data on the right side of the screen
+	;nop
+    lda LOGO,y
+    iny
+    sta PF0		; store 4th byte
+	lda LOGO,y
+    iny
+    sta PF1		; store 5th byte
+	
+	lda #0
+    sta PF2		; store 6th byte
+
+	dec Temp
+	bne decrementaY
+	;reimposto la variabile per fare 3 linee uguali
+	lda #3
+	sta Temp
+    cpx #67
+    bne ScanLoop
+	;sottolineatura
+	jsr drawLogoOnPF
+
+    sta WSYNC
+    inx
+    ;lda #0		;caricato nella subroutine
+    sta PF0
+    sta PF1
+    ;sta PF2	;azzerato nella subroutine
+
+    lda #4 ;input alla subroutine
+    jsr wsyncDiAttesa
+
+    stx Temp2 ;salvo x
+    lda #7
+    sta LoopCount
+;inizio a disegnare le scritte
+BigLoop
+    ldy LoopCount	; counts backwards
+    lda NameChapter5,Y      ; 6th
+    sta Temp
+    sta WSYNC                   ; Twelve Cycles to spare when WSYNC is called
+    nop
+    nop
+    nop
+    nop
+    lda NameChapter0,Y         ; 1st
+    sta GRP0
+    lda NameChapter1,Y      ; 2nd
+    sta GRP1
+    lda NameChapter2,Y      ; 3rd
+    sta GRP0
+    lda NameChapter4,Y      ; 5th
+    tax
+    lda NameChapter3,Y      ; 4th
+    ldy Temp
+    sta GRP1                    ; 4th
+    stx GRP0                    ; 5th
+    sty GRP1                    ; 6th
+    sta GRP0
+    dec LoopCount	; go to next line
+	bpl BigLoop	; repeat until < 0
+
+    sta WSYNC
+    lda Temp2
+    clc
+    adc #7
+    tax
+    inx
+    sta WSYNC
+    inx
+    sta WSYNC
+    inx
+    lda #70
+    jsr PosizioneElementiBank1
+    inx
+    sta WSYNC
+    sta HMOVE
+    inx
+    
+    lda #COLOR_STATUE;#$f6
+    sta COLUP0
+
+    lda #20 ;input alla subroutine
+    jsr wsyncDiAttesa
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;STATUE
+    lda #24
+    sta Temp
+    ldy #0
+    sty VDELP0  ; 3 (13)
+    sty VDELP1  ; 3 (16)
+statuario    
+    sta WSYNC
+    inx
+    lda STATUA,y
+    ;sta GRP1
+    sta GRP0
+    iny
+    dec Temp
+    bpl statuario
+
+    sta WSYNC
+    lda #0
+    sta GRP0
+    sta GRP1
+    
+    lda #40
+    sta Temp2
+    lda #COLOR_PRESENTATION_SCREEN
+    sta COLUP0
+cyclePreSignature
+    sta WSYNC
+    inx
+    dec Temp2
+    bne cyclePreSignature
+    
+    lda #66
+    jsr PosizioneElementiBank1
+    inx
+    sta WSYNC
+    sta HMOVE
+    inx
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;FIRMA
+    lda #1      ; 2 (10)
+    sta VDELP0  ; 3 (13)
+    sta VDELP1  ; 3 (16)
+    stx TempX
+    lda #7
+    sta LoopCount
+;inizio a disegnare le scritte
+SignatureLoop
+    ldy LoopCount	; counts backwards
+    lda Signature5,Y      ; 6th
+    sta Temp
+    sta WSYNC                   ; Twelve Cycles to spare when WSYNC is called
+    nop
+    nop
+    nop
+    nop
+    lda Signature0,Y         ; 1st
+    sta GRP0
+    lda Signature1,Y      ; 2nd
+    sta GRP1
+    lda Signature2,Y      ; 3rd
+    sta GRP0
+    lda Signature4,Y      ; 5th
+    tax
+    lda Signature3,Y      ; 4th
+    ldy Temp
+    sta GRP1                    ; 4th
+    stx GRP0                    ; 5th
+    sty GRP1                    ; 6th
+    sta GRP0
+    dec LoopCount	; go to next line
+	bpl SignatureLoop	; repeat until < 0
+
+    sta WSYNC
+    lda TempX
+    clc
+    adc #7
+    tax
+
+    inx ;to have 262 lines
+    jmp ScanLoopBank1
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;KERNEL2
+showFace
+    ldy #0
+	sty PF0
+    ;lda #1
+    ;sta CTRLPF
+
+	lda #3
+	sta CTRLPF
+	lda #COLOR_FACE_LEFT;#$2a
+	sta COLUP0
+	lda #COLOR_FACE_RIGHT;#$26
+	sta COLUP1
+
+drawFace
+    sta WSYNC
+    ;tya
+    ;    and #$71
+    ;    adc #$1b
+    ;    sta COLUPF
+
+    ;lda FACCIA00,y 
+    ;sta PF0
+    ;iny
+    lda Face,y 
+    sta PF1
+    iny
+    lda Face,y 
+    sta PF2
+    iny
+    inx
+    cpx #67
+    bne drawFace
+	sta WSYNC
+	ldy #0
+	sty PF0
+	sty PF1
+	sty PF2
+	sty COLUPF
+	inx
+
+	sta WSYNC
+	lda #1
+	sta CTRLPF
+	lda #COLOR_WALL
+	sta COLUP1
+	inx
+	
+	sta WSYNC
+	inx
+	lda #$ff
+	sta PF0
+	sta PF1
+	
+	TORNA_A_RIGA_NERA_SB
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;KERNEL3
+screenPakal
+	sta WSYNC
+	lda TimerTitleScreen
+    cmp #200 ;tempo di attesa prima di mostrare Pacal
+    beq drawPakal
+	inc TimerTitleScreen
+	ldx #0
+	sta WSYNC
+	jmp ScanLoopBank1 ; anche se non c'è PACAL, suona
+
+drawPakal
+	;sta WSYNC
+    lda #62
+    sta LoopCount
+    sta Temp2
+    sta Temp3
+    ;jmp PacalLoop
+PacalLoop2
+    ldy LoopCount	; counts backwards
+    lda Pacal5_2,y      ; 6th
+    sta Temp
+    sta WSYNC                   ; Twelve Cycles to spare when WSYNC is called
+    nop
+    nop
+    nop
+    nop
+    lda Pacal0_2,y         ; 1st
+    sta GRP0
+    lda Pacal1_2,y      ; 2nd
+    sta GRP1
+    lda Pacal2_2,y     ; 3rd
+    sta GRP0
+    lda Pacal4_2,y      ; 5th
+    tax
+    lda Pacal3_2,y      ; 4th
+    ldy Temp
+    sta GRP1                    ; 4th
+    stx GRP0                    ; 5th
+    sty GRP1                    ; 6th
+    sta GRP0
+    dec LoopCount	; go to next line
+	bpl PacalLoop2	; repeat until < 0
+
+    ;lda #50
+    ;sta LoopCount
+    ;jmp PacalLoop
+PacalLoop1
+    ldy Temp2;LoopCount	; counts backwards
+    lda Pacal5_1,y      ; 6th
+    sta Temp
+    sta WSYNC                   ; Twelve Cycles to spare when WSYNC is called
+    nop
+    nop
+    nop
+    nop
+    lda Pacal0_1,y         ; 1st
+    sta GRP0
+    lda Pacal1_1,y      ; 2nd
+    sta GRP1
+    lda Pacal2_1,y     ; 3rd
+    sta GRP0
+    lda Pacal4_1,y      ; 5th
+    tax
+    lda Pacal3_1,y      ; 4th
+    ldy Temp
+    sta GRP1                    ; 4th
+    stx GRP0                    ; 5th
+    sty GRP1                    ; 6th
+    sta GRP0
+    dec Temp2;LoopCount	; go to next line
+	bpl PacalLoop1	; repeat until < 0
+
+    ;lda #50
+    ;sta LoopCount
+;inizio a disegnare le scritte
+PacalLoop
+    ldy Temp3;LoopCount	; counts backwards
+    lda Pacal5,y      ; 6th
+    sta Temp
+	sta WSYNC                   ; Twelve Cycles to spare when WSYNC is called
+
+	cpy #26;nop da qui iniziano le scritte
+	beq .scritte;nop - escamotage, salto momentaneamente per cambiare colore e ritorno
+    nop
+    nop
+    lda Pacal0,y         ; 1st
+    sta GRP0
+    lda Pacal1,y      ; 2nd
+    sta GRP1
+    lda Pacal2,y     ; 3rd
+    sta GRP0
+    lda Pacal4,y      ; 5th
+    tax
+    lda Pacal3,y      ; 4th
+    ldy Temp
+    sta GRP1                    ; 4th
+    stx GRP0                    ; 5th
+    sty GRP1                    ; 6th
+    sta GRP0
+    dec Temp3;LoopCount	; go to next line
+	bpl PacalLoop	; repeat until < 0
+	jmp .finePacal
+
+.scritte
+	lda #COLOR_WRITTEN_PAKAL
+	sta COLUP0
+	sta COLUP1
+	dec Temp3
+	;sta WSYNC
+	jmp PacalLoop
+
+.finePacal
+    sta WSYNC
+    ldx #188 ;62*3
+    inx
+
+ScanLoopBank1
+	sta WSYNC
+    inx
+    cpx #192
+	bne ScanLoopBank1
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+finaleBank1
+; Reenable VBLANK for bottom (and top of next frame)
+	    lda #2
+        sta VBLANK
+; 30 lines of overscan
+	    ldx #30
+LVOverBank1
+		sta WSYNC
+		lda #35 ;30 linee x 76 cicli per linea = 2280 cicli / 64 = 35
+        sta TIM64T
+
+	    lda #0 ;#BLACK
+        sta PF0
+        sta PF1
+        sta PF2
+        sta COLUPF
+        sta COLUBK
+		sta ENAM0
+		sta ENAM1
+		sta GRP0
+		sta GRP1
+
+		lda BooleanGameOver
+		cmp #2
+		bne LoopaOverscanBank1
+		PLAY_PAKAL_SYMPHONY_MACRO
+		;dex
+	    ;bne LVOverBank1
+LoopaOverscanBank1
+        lda INTIM
+        bne LoopaOverscanBank1
+; Go back and do another frame
+        jmp NextFrameBank1
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; SUBROUTINE
+PosizioneElementiBank1
+;viene elavorato cosa c'è nell'accumulatore 
+;posizionamento fine        
+        sec
+		sta WSYNC	; start a new line
+		bit 0
+.DivideLoopBank1
+		sbc #15		; subtract 15
+		bcs .DivideLoopBank1	; branch until negative
+		eor #7		; calculate fine offset
+		asl
+		asl
+		asl
+		asl
+        sta RESP0	; fix coarse position
+        sta RESP1
+        sta HMP0
+        sta HMP1	; set fine offset
+        lda #$10
+        sta HMP1
+        rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;SUBROUTINE
+; AC in input
+wsyncDiAttesa
+    sta Temp2
+attesa
+    sta WSYNC
+    inx
+    dec Temp2
+    bne attesa
+    rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;SUBROUTINE
+drawLogoOnPF
+	sta WSYNC
+    inx
+	lda #0
+    sta PF0		; store first playfield byte
+
+	lda LOGO,y
+    iny
+    sta PF1		; store 2nd byte
+	lda LOGO,y
+    iny
+    sta PF2		; store 3rd byte
+; Here's the asymmetric part -- by this time the TIA clock
+; is far enough that we can rewrite the same PF registers
+; and display new data on the right side of the screen
+	;nop
+    lda LOGO,y
+    iny
+    sta PF0		; store 4th byte
+	lda LOGO,y
+    iny
+    sta PF1		; store 5th byte
+	
+	lda #0
+    sta PF2		; store 6th byte
+	rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+    align $100
+Pacal0
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00001001
+	.byte %00001001
+	.byte %00011101
+	.byte %00010101
+	.byte %00010101
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00001110
+	.byte %00010001
+	.byte %00100001
+	.byte %00100100
+	.byte %00100100
+	.byte %00100001
+	.byte %00100000
+	.byte %00010000
+	.byte %00010000
+	.byte %00010011
+	.byte %00010010
+	.byte %00010010
+	.byte %00100010
+	.byte %01000010
+	.byte %01010010
+	.byte %01010010
+	.byte %01000010
+	.byte %01000010
+	.byte %11000100
+	.byte %10111100
+	.byte %10000100
+	.byte %10010100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10010100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+Pacal0_1
+	.byte %10010100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10010100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000100
+	.byte %10000011
+	.byte %10000000
+	.byte %11000000
+	.byte %11100000
+	.byte %10110000
+	.byte %10011011
+	.byte %10001011
+	.byte %10001011
+	.byte %10001001
+	.byte %10001001
+	.byte %10001001
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001010
+	.byte %10001001
+	.byte %10001011
+	.byte %10001001
+	.byte %10001011
+	.byte %10001001
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %10001000
+	.byte %11001100
+	.byte %11000100
+	.byte %11100110
+	.byte %10100010
+	.byte %10110011
+	.byte %10010001
+	.byte %10011000
+	.byte %10001100
+	.byte %10000110
+	.byte %10000011
+	.byte %10000001
+	.byte %10000000
+	.byte %10000000
+	.byte %10000001
+	.byte %10000000
+	.byte %10000000
+	.byte %10000010
+	.byte %10000000
+	.byte %10000000
+	.byte %10000010
+Pacal0_2
+    .byte %10000000
+	.byte %10000001
+	.byte %10000000
+	.byte %10000000
+	.byte %01000000
+	.byte %00111111
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00001111
+	.byte %00010110
+	.byte %00011010
+	.byte %00011110
+	.byte %00010010
+	.byte %00011111
+	.byte %00010010
+	.byte %00011110
+	.byte %00010010
+	.byte %00011110
+	.byte %00010010
+	.byte %00011111
+	.byte %00010101
+	.byte %00001010
+	.byte %00000101
+	.byte %00000010
+	.byte %00000001
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+    align $100
+Pacal1
+	.byte %00000000
+	.byte %00000000
+	.byte %00000001
+	.byte %00000001
+	.byte %00000001
+	.byte %00000001
+	.byte %00000001
+	.byte %00000001
+	.byte %00000001
+	.byte %00000001
+	.byte %00000000
+	.byte %00000000
+	.byte %11011100
+	.byte %01010100
+	.byte %01010100
+	.byte %01010101
+	.byte %11010101
+	.byte %00000000
+	.byte %00000000
+	.byte %00000011
+	.byte %00000010
+	.byte %00000010
+	.byte %00000011
+	.byte %00000010
+	.byte %00000010
+	.byte %00000011
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %01100001
+	.byte %01011010
+	.byte %00100100
+	.byte %00010100
+	.byte %00001110
+	.byte %00001001
+	.byte %00001001
+	.byte %11111000
+	.byte %00000000
+	.byte %11111000
+	.byte %00000000
+	.byte %00000000
+	.byte %00111111
+	.byte %11100011
+	.byte %00001000
+	.byte %00001000
+	.byte %00001000
+	.byte %00000000
+	.byte %00000000
+	.byte %01110110
+	.byte %01111110
+	.byte %00011110
+	.byte %00000000
+	.byte %00000001
+	.byte %00000011
+	.byte %00000111
+	.byte %00000111
+	.byte %00000111
+	.byte %00000111
+	.byte %00000000
+	.byte %00000111
+	.byte %00001111
+	.byte %00001111
+	.byte %00001010
+Pacal1_1
+	.byte %00001101
+	.byte %00001101
+	.byte %00001101
+	.byte %00001010
+	.byte %00001111
+	.byte %00001111
+	.byte %00000111
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000001
+	.byte %10000001
+	.byte %10000001
+	.byte %10000001
+	.byte %00001101
+	.byte %00010011
+	.byte %10010000
+	.byte %10100000
+	.byte %10100011
+	.byte %10010010
+	.byte %11001010
+	.byte %11101010
+	.byte %11101001
+	.byte %11101111
+	.byte %01101000
+	.byte %01000000
+	.byte %00110000
+	.byte %00101000
+	.byte %00010000
+	.byte %00101000
+	.byte %00010000
+	.byte %10101100
+	.byte %10011100
+	.byte %11011100
+	.byte %11011110
+	.byte %11011111
+	.byte %00011110
+	.byte %00001110
+	.byte %00001110
+	.byte %00001110
+	.byte %00001111
+	.byte %00000111
+	.byte %00000111
+	.byte %00000111
+	.byte %00000011
+	.byte %10000011
+	.byte %11111000
+	.byte %00001100
+	.byte %00001100
+	.byte %00011000
+	.byte %11110000
+	.byte %00000000
+	.byte %00000000
+	.byte %00100000
+	.byte %00000000
+	.byte %11010000
+	.byte %11000000
+	.byte %11000000
+	.byte %11010000
+	.byte %11000000
+Pacal1_2
+    .byte %00000000
+	.byte %00100000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %11110000
+	.byte %00001000
+	.byte %00001000
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %00000100
+	.byte %11111110
+	.byte %10101111
+	.byte %10101110
+	.byte %10101111
+	.byte %10101110
+	.byte %11111111
+	.byte %00001110
+	.byte %00001111
+	.byte %00011111
+	.byte %00001110
+	.byte %00001110
+	.byte %00001110
+	.byte %10001110
+	.byte %10001110
+	.byte %10010010
+	.byte %10001110
+	.byte %10000111
+	.byte %00000110
+	.byte %00000101
+	.byte %00000011
+	.byte %00001011
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+    align $100
+Pacal2
+	.byte %00000000
+	.byte %00000000
+	.byte %00010101
+	.byte %00010101
+	.byte %00010101
+	.byte %11011101
+	.byte %01010101
+	.byte %01010101
+	.byte %01010101
+	.byte %11011101
+	.byte %00000000
+	.byte %00000000
+	.byte %00100111
+	.byte %01110100
+	.byte %01010110
+	.byte %01010100
+	.byte %01010111
+	.byte %00000000
+	.byte %00000000
+	.byte %00101010
+	.byte %10101010
+	.byte %10101010
+	.byte %00110011
+	.byte %10101010
+	.byte %10101010
+	.byte %00110011
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00100100
+	.byte %01000001
+	.byte %01001000
+	.byte %10000001
+	.byte %00001111
+	.byte %00010000
+	.byte %11110101
+	.byte %00000000
+	.byte %00000001
+	.byte %00000000
+	.byte %11111101
+	.byte %10000100
+	.byte %10110100
+	.byte %10110111
+	.byte %00110000
+	.byte %00110101
+	.byte %00110101
+	.byte %00110101
+	.byte %00110101
+	.byte %00110101
+	.byte %11110000
+	.byte %11110111
+	.byte %11100111
+	.byte %00000000
+	.byte %10000000
+	.byte %10110111
+	.byte %10000100
+	.byte %10011101
+	.byte %00011100
+	.byte %00111100
+	.byte %00111100
+	.byte %11111000
+	.byte %10001010
+	.byte %10001000
+Pacal2_1
+	.byte %10001001
+	.byte %10010110
+	.byte %10001110
+	.byte %10011110
+	.byte %10011110
+	.byte %10011110
+	.byte %11111111
+	.byte %10000000
+	.byte %10000010
+	.byte %10111111
+	.byte %10010001
+	.byte %10111000
+	.byte %10010001
+	.byte %11111111
+	.byte %00000000
+	.byte %00000000
+	.byte %00000101
+	.byte %00000000
+	.byte %11111111
+	.byte %00001000
+	.byte %00001010
+	.byte %11001101
+	.byte %00101001
+	.byte %00101001
+	.byte %01001001
+	.byte %01001001
+	.byte %11001101
+	.byte %00111111
+	.byte %00000111
+	.byte %00001010
+	.byte %00011101
+	.byte %00001011
+	.byte %00010101
+	.byte %00111110
+	.byte %01010101
+	.byte %11101011
+	.byte %01011101
+	.byte %10101010
+	.byte %01110111
+	.byte %10101010
+	.byte %11111100
+	.byte %11111000
+	.byte %11111000
+	.byte %11110000
+	.byte %11100101
+	.byte %11101101
+	.byte %11011101
+	.byte %10011100
+	.byte %00001101
+	.byte %00000100
+	.byte %00000001
+	.byte %00000010
+	.byte %10001011
+	.byte %00001111
+	.byte %10011111
+	.byte %10011111
+	.byte %10001110
+	.byte %10000000
+	.byte %00011111
+	.byte %10010101
+	.byte %10010100
+	.byte %00010111
+	.byte %11010101
+Pacal2_2
+	.byte %00011001
+	.byte %11011001
+	.byte %11011001
+	.byte %11011111
+	.byte %11000000
+	.byte %11011111
+	.byte %11010011
+	.byte %11010001
+	.byte %11011101
+	.byte %00001001
+	.byte %11001001
+	.byte %11001001
+	.byte %11001001
+	.byte %00001001
+	.byte %01001101
+	.byte %00001101
+	.byte %00001101
+	.byte %00001001
+	.byte %00001110
+	.byte %11111110
+	.byte %11111110
+	.byte %00000000
+	.byte %10111010
+	.byte %10111010
+	.byte %11000110
+	.byte %11111110
+	.byte %11111110
+	.byte %00001110
+	.byte %01001010
+	.byte %00001110
+	.byte %01000000
+	.byte %00001110
+	.byte %01001110
+	.byte %00001110
+	.byte %00001110
+	.byte %10000000
+	.byte %11111111
+	.byte %10110110
+	.byte %10110110
+	.byte %10110110
+	.byte %01001101
+	.byte %00000100
+	.byte %00001111
+	.byte %00000100
+	.byte %00001100
+	.byte %00001111
+	.byte %00001111
+	.byte %00001111
+	.byte %00001111
+	.byte %00001000
+	.byte %00001000
+	.byte %00001000
+	.byte %00001111
+	.byte %00001000
+	.byte %00001111
+	.byte %00001000
+	.byte %00001111
+	.byte %00001000
+	.byte %00001111
+	.byte %00001001
+	.byte %00001010
+	.byte %00001100
+	.byte %00000111
+    align $100
+Pacal3
+	.byte %00000000
+	.byte %00000000
+	.byte %11010101
+	.byte %00010101
+	.byte %00010101
+	.byte %00011101
+	.byte %00010101
+	.byte %00010101
+	.byte %00010101
+	.byte %11011101
+	.byte %00000000
+	.byte %00000000
+	.byte %00100011
+	.byte %00100010
+	.byte %00110010
+	.byte %00100010
+	.byte %00111011
+	.byte %00000000
+	.byte %00000000
+	.byte %10010011
+	.byte %10101010
+	.byte %10101010
+	.byte %10101010
+	.byte %10101010
+	.byte %10101010
+	.byte %10101011
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %10100100
+	.byte %00000010
+	.byte %10010010
+	.byte %00000001
+	.byte %11110000
+	.byte %10001000
+	.byte %00101111
+	.byte %10000000
+	.byte %00000000
+	.byte %10000000
+	.byte %00111111
+	.byte %00100001
+	.byte %00101101
+	.byte %11101101
+	.byte %00001100
+	.byte %10101100
+	.byte %10101100
+	.byte %10101100
+	.byte %10101100
+	.byte %10101100
+	.byte %00001111
+	.byte %11101111
+	.byte %11100111
+	.byte %00000000
+	.byte %00000001
+	.byte %11101101
+	.byte %00100001
+	.byte %10111001
+	.byte %00111000
+	.byte %00111100
+	.byte %00111100
+	.byte %00011111
+	.byte %01010001
+	.byte %00010001
+Pacal3_1
+	.byte %10010001
+	.byte %01101001
+	.byte %01110001
+	.byte %01111001
+	.byte %01111001
+	.byte %01111001
+	.byte %11111111
+	.byte %00000001
+	.byte %01000001
+	.byte %11111101
+	.byte %10001001
+	.byte %00011101
+	.byte %10001001
+	.byte %11111111
+	.byte %00000000
+	.byte %00000000
+	.byte %01000000
+	.byte %00000000
+	.byte %11111111
+	.byte %00100010
+	.byte %10100010
+	.byte %01100010
+	.byte %00101010
+	.byte %00100110
+	.byte %00111110
+	.byte %00100000
+	.byte %01110001
+	.byte %11111110
+	.byte %11010000
+	.byte %10101000
+	.byte %01010100
+	.byte %10101000
+	.byte %01010100
+	.byte %10101110
+	.byte %01011110
+	.byte %10111111
+	.byte %01011111
+	.byte %10101111
+	.byte %01110111
+	.byte %01111011
+	.byte %11111101
+	.byte %11111110
+	.byte %11111111
+	.byte %11111111
+	.byte %11101111
+	.byte %11101111
+	.byte %01000111
+	.byte %10000011
+	.byte %01000001
+	.byte %10000000
+	.byte %00000000
+	.byte %10001000
+	.byte %00010000
+	.byte %10001000
+	.byte %00100000
+	.byte %01111000
+	.byte %00111100
+	.byte %00110100
+	.byte %00010100
+	.byte %11001100
+	.byte %11100000
+	.byte %01100000
+	.byte %01100000
+Pacal3_2
+    .byte %01100000
+	.byte %01100000
+	.byte %01100000
+	.byte %11100000
+	.byte %00000000
+	.byte %01100000
+	.byte %01100000
+	.byte %01100000
+	.byte %01100000
+	.byte %01100000
+	.byte %01100000
+	.byte %01100000
+	.byte %01100000
+	.byte %00100000
+	.byte %10000000
+	.byte %11100000
+	.byte %11100000
+	.byte %00100001
+	.byte %11111110
+	.byte %11111111
+	.byte %11111110
+	.byte %00000001
+	.byte %10111010
+	.byte %10111011
+	.byte %11000110
+	.byte %11111111
+	.byte %10110000
+	.byte %10100100
+	.byte %10100000
+	.byte %10100100
+	.byte %10100000
+	.byte %10100100
+	.byte %10100000
+	.byte %10100001
+	.byte %11100010
+	.byte %00000111
+	.byte %11111111
+	.byte %11011011
+	.byte %11011101
+	.byte %11011110
+	.byte %01100001
+	.byte %01000000
+	.byte %11100000
+	.byte %01000000
+	.byte %01100000
+	.byte %11100000
+	.byte %11100000
+	.byte %11100000
+	.byte %11100000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10111000
+	.byte %10101000
+	.byte %11101000
+	.byte %01011000
+	.byte %01101000
+	.byte %01011000
+	.byte %11110000
+    align $100
+Pacal4
+	.byte %00000000
+	.byte %00000000
+	.byte %11000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %10111010
+	.byte %10101010
+	.byte %10101010
+	.byte %10101010
+	.byte %10101011
+	.byte %00000000
+	.byte %00000000
+	.byte %10100000
+	.byte %10000000
+	.byte %10100000
+	.byte %10100000
+	.byte %10100000
+	.byte %10100000
+	.byte %10100000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %10000110
+	.byte %01011010
+	.byte %00100100
+	.byte %00101000
+	.byte %01110000
+	.byte %10010000
+	.byte %10010000
+	.byte %00011111
+	.byte %00000000
+	.byte %00011111
+	.byte %00000000
+	.byte %00000000
+	.byte %11111100
+	.byte %11000111
+	.byte %00010000
+	.byte %00010000
+	.byte %00010000
+	.byte %00000000
+	.byte %00000000
+	.byte %01101110
+	.byte %01111110
+	.byte %01110000
+	.byte %00000000
+	.byte %10000000
+	.byte %11000000
+	.byte %11100000
+	.byte %11100000
+	.byte %11100000
+	.byte %11100000
+	.byte %00000000
+	.byte %11100000
+	.byte %11110000
+	.byte %11110000
+	.byte %01010000
+Pacal4_1
+	.byte %10110000
+	.byte %10110000
+	.byte %10110000
+	.byte %01010000
+	.byte %11110000
+	.byte %11110000
+	.byte %11100000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %11000000
+	.byte %01000001
+	.byte %01000001
+	.byte %01000001
+	.byte %01000000
+	.byte %11000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000001
+	.byte %00000010
+	.byte %00000011
+	.byte %00000100
+	.byte %00001000
+	.byte %00010000
+	.byte %00000000
+	.byte %10010000
+	.byte %10000000
+	.byte %11010000
+	.byte %11000000
+	.byte %11110000
+	.byte %11100000
+	.byte %11110000
+	.byte %11100000
+	.byte %11110001
+	.byte %11100011
+	.byte %11110001
+	.byte %11101110
+	.byte %10011011
+	.byte %01100000
+	.byte %01001101
+	.byte %00111010
+	.byte %01111101
+	.byte %11111010
+	.byte %11111111
+	.byte %11111110
+	.byte %01111011
+	.byte %01011010
+	.byte %00111100
+	.byte %00111000
+	.byte %00110000
+	.byte %01000000
+Pacal4_2
+	.byte %11000000
+	.byte %11000000
+	.byte %01100000
+	.byte %00111111
+	.byte %00100000
+	.byte %01000000
+	.byte %01000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %10000000
+	.byte %11111111
+	.byte %11111010
+	.byte %11001010
+	.byte %11001010
+	.byte %11001010
+	.byte %11111111
+	.byte %11000000
+	.byte %11000000
+	.byte %01000000
+	.byte %11000000
+	.byte %11000111
+	.byte %11000101
+	.byte %11000101
+	.byte %10100101
+	.byte %11000111
+	.byte %11000000
+	.byte %11000000
+	.byte %11000000
+	.byte %01000000
+	.byte %10000000
+	.byte %00100000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+    align $100
+Pacal5
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %10110000
+	.byte %10101000
+	.byte %10101000
+	.byte %10101000
+	.byte %10110000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %01110000
+	.byte %10001000
+	.byte %10000100
+	.byte %00100100
+	.byte %00100100
+	.byte %10000100
+	.byte %00001000
+	.byte %00001000
+	.byte %00001000
+	.byte %11001000
+	.byte %01001000
+	.byte %01000100
+	.byte %01000010
+	.byte %01001010
+	.byte %01001010
+	.byte %01000010
+	.byte %01000010
+	.byte %00100101
+	.byte %00111001
+	.byte %00100001
+	.byte %00101001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00101001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+Pacal5_1
+	.byte %00100001
+	.byte %00101001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00101001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %00100001
+	.byte %11000001
+	.byte %00000001
+	.byte %00000001
+	.byte %00000011
+	.byte %10000111
+	.byte %01111101
+	.byte %00011001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %10010001
+	.byte %01010001
+	.byte %10010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00010001
+	.byte %00110011
+	.byte %00100011
+	.byte %01000101
+	.byte %01001101
+	.byte %10011001
+	.byte %00110001
+	.byte %01100001
+	.byte %11000101
+	.byte %00001001
+	.byte %11110101
+	.byte %01010001
+	.byte %01001001
+	.byte %11100101
+	.byte %01110101
+	.byte %11110101
+	.byte %01101001
+	.byte %10000001
+	.byte %01000001
+	.byte %01000101
+	.byte %01001001
+	.byte %01010001
+	.byte %00100001
+	.byte %00000001
+Pacal5_2
+	.byte %00000001
+	.byte %00000010
+	.byte %00000100
+	.byte %11111000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %11110000
+	.byte %10111000
+	.byte %11101000
+	.byte %11011000
+	.byte %10111000
+	.byte %11001000
+	.byte %01111000
+	.byte %01001000
+	.byte %01111000
+	.byte %11011000
+	.byte %10101000
+	.byte %01010000
+	.byte %10100000
+	.byte %11000000
+	.byte %10000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+	.byte %00000000
+
+Face
+	.byte $00,$FF ;|            XXXXXXXX| (  0)
+	.byte $01,$FF ;|           XXXXXXXXX| (  1)
+	.byte $01,$5F ;|           XXXXXX X | (  2)
+	.byte $01,$57 ;|           XXXX X X | (  3)
+	.byte $01,$55 ;|           XX X X X | (  4)
+	.byte $01,$55 ;|           XX X X X | (  5)
+	.byte $01,$55 ;|           XX X X X | (  6)
+	.byte $01,$55 ;|           XX X X X | (  7)
+	.byte $01,$55 ;|           XX X X X | (  8)
+	.byte $01,$55 ;|           XX X X X | (  9)
+	.byte $01,$55 ;|           XX X X X | ( 10)
+	.byte $00,$57 ;|            XXX X X | ( 11)
+	.byte $00,$56 ;|             XX X X | ( 12)
+	.byte $00,$5E ;|             XXXX X | ( 13)
+	.byte $00,$FE ;|             XXXXXXX| ( 14)
+	.byte $00,$FE ;|             XXXXXXX| ( 15)
+	.byte $00,$82 ;|             X     X| ( 16)
+	.byte $00,$02 ;|             X      | ( 17)
+	.byte $00,$3A ;|             X XXX  | ( 18)
+	.byte $00,$3A ;|             X XXX  | ( 19)
+	.byte $00,$42 ;|             X    X | ( 20)
+	.byte $00,$42 ;|             X    X | ( 21)
+	.byte $00,$42 ;|             X    X | ( 22)
+	.byte $00,$02 ;|             X      | ( 23)
+	.byte $00,$3A ;|             X XXX  | ( 24)
+	.byte $00,$32 ;|             X  XX  | ( 25)
+	.byte $00,$32 ;|             X  XX  | ( 26)
+	.byte $00,$32 ;|             X  XX  | ( 27)
+	.byte $00,$7A ;|             X XXXX | ( 28)
+	.byte $00,$02 ;|             X      | ( 29)
+	.byte $00,$03 ;|            XX      | ( 30)
+	.byte $00,$03 ;|            XX      | ( 31)
+	.byte $00,$03 ;|            XX      | ( 32)
+	.byte $00,$03 ;|            XX      | ( 33)
+	.byte $00,$03 ;|            XX      | ( 34)
+	.byte $00,$03 ;|            XX      | ( 35)
+	.byte $00,$03 ;|            XX      | ( 36)
+	.byte $00,$03 ;|            XX      | ( 37)
+	.byte $00,$03 ;|            XX      | ( 38)
+	.byte $00,$47 ;|            XXX   X | ( 39)
+	.byte $00,$47 ;|            XXX   X | ( 40)
+	.byte $00,$47 ;|            XXX   X | ( 41)
+	.byte $00,$45 ;|            X X   X | ( 42)
+	.byte $00,$C7 ;|            XXX   XX| ( 43)
+	.byte $00,$85 ;|            X X    X| ( 44)
+	.byte $00,$07 ;|            XXX     | ( 45)
+	.byte $00,$05 ;|            X X     | ( 46)
+	.byte $00,$07 ;|            XXX     | ( 47)
+	.byte $00,$05 ;|            X X     | ( 48)
+	.byte $00,$87 ;|            XXX    X| ( 49)
+	.byte $00,$C5 ;|            X X   XX| ( 50)
+	.byte $00,$07 ;|            XXX     | ( 51)
+	.byte $00,$05 ;|            X X     | ( 52)
+	.byte $00,$C7 ;|            XXX   XX| ( 53)
+	.byte $00,$07 ;|            XXX     | ( 54)
+	.byte $00,$07 ;|            XXX     | ( 55)
+	.byte $00,$86 ;|             XX    X| ( 56)
+	.byte $00,$0E ;|             XXX    | ( 58)
+	.byte $00,$0A ;|             X X    | ( 59)
+	.byte $00,$12 ;|             X  X   | ( 60)
+	.byte $00,$12 ;|             X  X   | ( 61)
+	.byte $00,$22 ;|             X   X  | ( 62)
+	.byte $00,$20 ;|                 X  | ( 63)
+	.byte $00,$40 ;|                  X | ( 64)
+	.byte $00,$C0 ;|                  XX| ( 65)
+	.byte $00,$80 ;|                   X| ( 66)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+LOGO
+	.byte $0D,$4B,$E0,$5D ;|        XX XXX X  X || XXX X XXX X        | ( 0)
+	.byte $09,$4A,$A0,$49 ;|        X  X X X  X || X X X  X  X        | ( 1)
+	.byte $09,$4A,$A0,$49 ;|        X  X X X  X || X X X  X  X        | ( 2)
+	.byte $09,$4A,$A0,$49 ;|        X  X X X  X || X X X  X  X        | ( 3)
+	.byte $09,$4A,$A0,$49 ;|        X  X X X  X || X X X  X  X        | ( 4)
+	.byte $09,$4A,$A0,$49 ;|        X  X X X  X || X X X  X  X        | ( 5)
+	.byte $0D,$4B,$E0,$49 ;|        XX XXX X  X || XXX X  X  X        | ( 6)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | ( 7)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | ( 8)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | ( 9)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | (10)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | (11)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | (12)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | (13)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | (14)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | (15)
+	.byte $09,$4A,$20,$48 ;|        X  X X X  X || X   X  X           | (16)
+	.byte $09,$4A,$20,$49 ;|        X  X X X  X || X   X  X  X        | (17)
+	.byte $09,$DA,$20,$49 ;|        X  X X XX XX|| X   X  X  X        | (18)
+	.byte $00,$00,$00,$00 ;|                    ||                    | (19)
+	.byte $0F,$FF,$F0,$FF ;|XXXXXXXXXXXX||XXXXXXXXXXXX| (20)
+
+STATUA
+    .byte $99 ; |X  XX  X|
+	.byte $7E ; | XXXXXX |
+	.byte $DB ; |XX XX XX|
+	.byte $7E ; | XXXXXX |
+	.byte $C3 ; |XX    XX|
+	.byte $BD ; |X XXXX X|
+	.byte $42 ; | X    X |
+	.byte $66 ; | XX  XX |
+	.byte $42 ; | X    X |
+	.byte $C3 ; |XX    XX|
+	.byte $DB ; |XX XX XX|
+	.byte $42 ; | X    X |
+	.byte $3C ; |  XXXX  |
+	.byte $5A ; | X XX X |
+	.byte $FF ; |XXXXXXXX|
+	.byte $A5 ; |X X  X X|
+	.byte $5A ; | X XX X |
+	.byte $DB ; |XX XX XX|
+	.byte $FF ; |XXXXXXXX|
+	.byte $42 ; | X    X |
+	.byte $7E ; | XXXXXX |
+	.byte $6E ; | XX XXX |
+	.byte $66 ; | XX  XX |
+	.byte $76 ; | XXX XX |
+	.byte $FF ; |XXXXXXXX|
+
+SoundEffect
+;HarrySalta
+		;da a-f | da 0-31 | tempo
+        .byte #$00,#$00,#$02 ;silenzio necessario per risolvere baco, suono salto mentre cade
+		.byte #$06,#$06,#$04, #$06,#$05,#$04, #$06,#$04,#$04, #$06,#$05,#$04, #$06,#$06,#$04, #$00,#$00,#$00
+HarryCade
+		.byte #$02,#$07,#$08, #$00,#$00,#$00
+HarryPrendeLingotto
+		.byte #$0a,#$10,#$09, #$0a,#$0f,#$09, #$0a,#$09,#$09, #$0a,#$0b,#$09
+		.byte #$06,#$0c,#$09, #$06,#$09,#$09, #$06,#$0b,#$10, #$00,#$00,#$00 
+		;.byte #$06,#$05,#$08, #$06,#$04,#$08, #$06,#$05,#$08, #$06,#$04,#$08, #$06,#$05,#$18, #$00,#$00,#$00
+		;.byte #$0a,#$16,#$0a, #$0a,#$16,#$05, #$0a,#$12,#$09, #$0a,#$13,#$09, #$00,#$00,#$00
+HarryPassaLivello
+		.byte #$0a,#$16,#$2b, #$0a,#$0e,#$2b, #$0a,#$0f,#$2b, #$0a,#$10,#$2b
+		.byte #$0e,#$05,#$0a, #$0e,#$04,#$0a, #$0e,#$05,#$0a, #$0e,#$04,#$0a, #$0e,#$05,#$3c, #$00,#$00,#$00
+		;.byte #$06,#$05,#$0a, #$06,#$04,#$0a, #$06,#$05,#$0a, #$06,#$04,#$0a, #$06,#$05,#$3d, #$00,#$00,#$00
+        ;.byte #$06,#$07,#$04, #$06,#$08,#$04, #$06,#$09,#$04, #$06,#$0a,#$04, #$06,#$0b,#$04, #$00,#$00,#$00 ;caduta
+        ;.byte #$0a,#$10,#$04, #$0a,#$0f,#$04, #$0a,#$09,#$04, #$0a,#$0b,#$04 ; presa statuetta
+FineGiocoCanale0
+		.byte #$00,#$00,#$0c ;silenzia suono salto entrata portale o altro se c'è
+		.byte #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c
+		.byte #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c
+		.byte #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c
+		.byte #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c, #$00,#$00,#$0c, #$01,#$17,#$0c
+		.byte #$01,#$17,#$60
+		.byte #$01,#$1a,#$60
+		.byte #$01,#$1b,#$60
+		.byte #$01,#$1c,#$60
+		.byte #$01,#$1d,#$d0
+		.byte #$01,#$17,#$e0
+		.byte #$00,#$00,#$0c
+		.byte #$ff
+
+FineGiocoCanale1
+		.byte #$00,#$00,#$0c ;silenzia suono salto entrata portale o altro se c'è
+		.byte #$0c,#$1d,#$0c, #$01,#$0f,#$0c, #$0c,#$1d,#$0c, #$01,#$0f,#$0c, #$0c,#$1d,#$0c, #$01,#$0f,#$0c, #$0c,#$1d,#$0c, #$01,#$0f,#$0c
+		.byte #$0c,#$18,#$0c, #$01,#$0f,#$0c, #$0c,#$18,#$0c, #$01,#$0f,#$0c, #$0c,#$18,#$0c, #$01,#$0f,#$0c, #$0c,#$18,#$0c, #$01,#$0f,#$0c
+		.byte #$0c,#$13,#$0c, #$01,#$0f,#$0c, #$0c,#$13,#$0c, #$01,#$0f,#$0c, #$0c,#$13,#$0c, #$01,#$0f,#$0c, #$0c,#$13,#$0c, #$01,#$0f,#$0c
+		.byte #$0c,#$0e,#$0c, #$01,#$0f,#$0c, #$0c,#$0e,#$0c, #$01,#$0f,#$0c, #$0c,#$0e,#$0c, #$01,#$0f,#$0c, #$0c,#$0e,#$0c, #$01,#$0f,#$0c
+		.byte #$0c,#$0e,#$60
+		.byte #$0c,#$13,#$60
+		.byte #$0c,#$18,#$60
+		.byte #$0c,#$1d,#$60
+		.byte #$0c,#$1d,#$d0
+		.byte #$0c,#$0e,#$e0
+		.byte #$00,#$00,#$0c
+		.byte #$ff
+;;;;;;;;;;;;;;;;;;;;;;;;
+;salto di banco per la lettura dei dati
+gestioneSuono
+	SUONA_MACRO
+	TORNA_DA_GESTIONE_SUONO_SB
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;SUBROUTINE chiamata da SUONA_MACRO
+musicAndSounds
+        ldy CursorSound0,x
+        ;in questo modo posso farlo partire da dove voglio, quindi dal vettore suono che voglio
+        ;i primi 3 elementi sono zero così tutto tace.
+        ;gli ultimi elementi sono zero, quindi metto a silenzio tutto
+        lda SoundEffect,y
+        sta AUDC0,x
+        iny
+        lda SoundEffect,y
+        sta AUDF0,x
+        iny
+        lda SoundEffect,y
+        sta TempoMusic0,x
+        beq .fineSuoni
+        iny
+        sty CursorSound0,x
+.fineSuoni
+        rts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    org  $2FF8
+	rorg $FFF8
+
+    word 0      ;--- Bankswitiching hotspots ($1FF8,$1FF9)
+    word 0
+    word StartBank1
+    word StartBank1
