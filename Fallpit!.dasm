@@ -25,7 +25,7 @@
     include "joystick_macro.h"
 	include "exchange_bank.h"
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-NTSC = 0 ; PAL = 0
+NTSC = 1 ; PAL = 0
 
 	IF NTSC
 ;NTSC COLORS
@@ -81,7 +81,7 @@ COLOR_FACE_RIGHT = $26
 BLACK = $00
 
 RED_HAT = $40
-PINK_SKIN = $4E
+PINK_SKIN = $4C
 GREEN_FOULARD = $70
 GREEN_JACKET = $72
 BROWN_BELT = $26
@@ -1462,14 +1462,15 @@ draw_GRP0_GRP1
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 WhoAppearsOnTheScreen
-;  11 velocità movimento
-;    111 numero di copie
-;       111 cosa appare
-; il primo GRPX si muove solo in verticale, il secondo solo in orizzontale.
-; uso una sola velocità di movimento
-; degli 8 schermi solo 6 avranno qualcosa dentro
-; il primo e l'ottavo conterranno i portali
-; quindi bastano 12byte (contengono 2 dati grp1) caricati al volo per poi portare a zero solo i bit che indicano lingotti
+;  11 speed movement
+;    111 number of copies
+;       111 what to show
+; the first GRPX moves only vertically, the second only horizontally
+; I use only one movement speed
+; of the 8 screens, only 6 will contain anything
+; the first and eighth will contain the portals
+; therefore, 12 bytes are sufficient (containing 2 GRP11 data entries), loaded on the fly,
+; and then only the bits indicating golds are set to zero
 
 WhoAppearsOnTheScreenL0
 	.byte #%11100010, #%11000011 ;flame - mouse
